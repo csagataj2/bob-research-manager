@@ -1,0 +1,19 @@
+<div class="brm-settings">
+    <p class="hint">{{localize 'BOB_RESEARCH.Settings.Help'}}</p>
+
+    <label class="brm-settings-label" for="brm-overrides-json">{{localize 'BOB_RESEARCH.Settings.JSONLabel'}}</label>
+    <textarea id="brm-overrides-json" name="overridesJson" class="brm-overrides-json" spellcheck="false"
+              aria-describedby="brm-overrides-help">{{overridesJson}}</textarea>
+    <p id="brm-overrides-help" class="brm-settings-help">{{localize 'BOB_RESEARCH.Settings.SchemaHelp'}}</p>
+
+    <div class="brm-settings-actions">
+        <button type="button" class="brm-button" data-action="reset">
+            <i class="fa-solid fa-rotate-left" inert></i>
+            {{localize 'BOB_RESEARCH.Settings.Reset'}}
+        </button>
+        <button type="button" class="brm-button brm-button-primary" data-action="save">
+            <i class="fa-solid fa-floppy-disk" inert></i>
+            {{localize 'BOB_RESEARCH.Settings.Save'}}
+        </button>
+    </div>
+</div>

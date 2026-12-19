@@ -1,0 +1,115 @@
+# Bastion of Blasphemies Research Manager
+
+An **unofficial companion module** for the Foundry VTT module [Pathfinder: Bastion of Blasphemies](https://foundryvtt.com/packages/pf2e-bastion-of-blasphemies).
+
+It replaces the **Research** tab inside the existing Campaign Manager with a source-by-source research tracker:
+
+- Discovers research topics and source links from the installed Bastion journal pages.
+- Reads each source's **Maximum RP** from the journal's Research section, including topic-specific caps.
+- Links topic titles and Where entries to the journal pages and their `#research` sections.
+- Tracks points per source, derives topic totals from those rows, and highlights reached thresholds.
+- Keeps the **Send Results to Chat** action and its expandable result entries.
+- Preserves the Campaign Manager's original height on the other three tabs and doubles it only while Research is open.
+- Stores progress in its own world setting and imports existing Bastion research totals once on first run.
+
+This module does not contain Bastion module code, journal text, artwork, fonts, or packs. It reads the journals from the copy of *Bastion of Blasphemies* already installed in your world. It is not affiliated with or endorsed by Paizo Inc. or Foundry Gaming LLC.
+
+## Requirements
+
+- Foundry Virtual Tabletop 14 (minimum 14.368, verified 14)
+- Pathfinder Second Edition system 8.6.1 or later
+- The official `pf2e-bastion-of-blasphemies` module, version 1.0.1 verified
+
+## Installation
+
+Install with this manifest URL in Foundry's **Add-on Modules → Install Module** screen:
+
+```text
+https://github.com/csagataj2/bob-research-manager/releases/latest/download/module.json
+```
+
+Enable **Bastion of Blasphemies Research Manager** in your world. The original Campaign Manager launcher in the Actors directory is still used; open it and select **Research**.
+
+## How discovery works
+
+When the Campaign Manager renders its Research tab, the module:
+
+1. Reads the 18 research topic IDs and pages from the installed Bastion campaign data.
+2. Parses each topic page's **Research Checks** line for source labels, links, and area/chapter references. It also uses each link's `#research` anchor.
+3. Reads the linked source journal page's **Maximum RP** text. Most sources have a single cap; sources that serve several topics use their topic-specific clauses.
+4. Applies any world overrides, then renders the research table.
+
+Maximum RP values follow the installed journals, which are the primary rules reference. Public overrides are not bundled with the module.
+
+## Progress and migration
+
+Progress is stored in the world setting **Research Manager Progress**. On first run, the module reads the original Bastion campaign research setting once:
+
+- Discovered/undiscovered state is carried over.
+- Existing points are preserved as a **Previously tracked (source unspecified)** row under each topic. Reassign those points to the actual source rows and reduce the legacy row to `0` when convenient.
+- The original Bastion setting is not modified.
+
+If the installed journal layout cannot be parsed, the module leaves the original Bastion Research tab untouched and shows a warning.
+
+## Overrides
+
+Open **Research Manager Overrides** from either:
+
+- The sliders button in the Research tab toolbar, or
+- **Game Settings → Configure Settings → Module Settings → Bastion of Blasphemies Research Manager overrides**.
+
+Overrides are optional and stored per world. Use them to customize a source's display label, Where text, link target, or Maximum RP without changing the module or the Bastion journals.
+
+```json
+{
+  "topics": {
+    "<topicId>": {
+      "sources": {
+        "<sourcePageId>": {
+          "label": "Displayed source label",
+          "where": "A1 - p. 12",
+          "maxPoints": 2,
+          "pageUuid": "JournalEntry.xxxxxxxxxxxxxxxx.JournalEntryPage.yyyyyyyyyyyyyyyy",
+          "hash": "research"
+        }
+      }
+    }
+  }
+}
+```
+
+- `topicId` is the key used in the Bastion campaign setting's `research` object.
+- `sourcePageId` is the page ID from the source's **Research Checks** link (the final component of its UUID). This key is independent of the source label.
+- All fields inside a source override are optional.
+- `label` replaces the source name shown in the first column.
+- `where` replaces the text shown in the Where column.
+- `maxPoints` overrides the journal-derived Maximum RP and must be a whole number from 0 to 9999.
+- `pageUuid` and `hash` override the journal page/anchor opened by the Where link. If only `where` is changed, the link continues to use the journal-discovered source page.
+- Click **Reset Overrides** to clear all overrides.
+
+## Macro/API
+
+The module exposes `globalThis.bobResearchManager` and `game.modules.get("bob-research-manager").api`:
+
+```js
+bobResearchManager.openSettings();
+bobResearchManager.refresh();
+bobResearchManager.discover();
+bobResearchManager.getState();
+bobResearchManager.getOverrides();
+await bobResearchManager.setOverrides({version: 1, topics: {}});
+```
+
+## Compatibility
+
+Verified against Foundry Virtual Tabletop 14.369 and *Bastion of Blasphemies* 1.0.1 with PF2e. The Campaign Manager integration relies on the rendered Campaign Manager DOM and falls back to its original Research tab if that layout changes.
+
+## Development and releases
+
+The module is plain ES modules and Handlebars templates; no build step is required. See [CHANGELOG.md](CHANGELOG.md) for release notes and [docs/foundry-package-submission.md](docs/foundry-package-submission.md) for the Foundry package directory submission checklist.
+
+Tagged releases are packaged by `.github/workflows/release.yml` and uploaded with the GitHub CLI.
+
+## License
+
+Original module code and documentation are released under the [MIT License](LICENSE). *Pathfinder*, *Bastion of Blasphemies*, and associated content remain the property of their respective rights holders. No such content is distributed in this repository.

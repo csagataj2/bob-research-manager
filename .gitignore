@@ -1,0 +1,10 @@
+# Local private playtest data (never publish)
+private/
+
+# Build output
+dist/
+*.zip
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,69 @@
+<div class="bob-research-manager">
+    <header class="brm-toolbar">
+        <p class="brm-instructions">{{{instructions}}}</p>
+        <button type="button" class="brm-settings-button" data-brm-action="open-settings"
+                data-tooltip aria-label="{{localize 'BOB_RESEARCH.Toolbar.Settings'}}">
+            <i class="fa-solid fa-sliders" inert></i>
+        </button>
+    </header>
+
+    <div class="brm-topics scrollable">
+        {{#each topics as |topic|}}
+        <section class="brm-topic{{#if topic.discovered}}{{else}} undiscovered{{/if}}" data-brm-topic="{{topic.id}}">
+            <header class="brm-topic-header">
+                <div class="brm-topic-heading">
+                    <h3 class="brm-topic-title">{{{topic.pageLink}}}</h3>
+                    <div class="brm-topic-meta">
+                        <strong class="brm-total">{{topic.points}} / {{topic.maxPoints}} {{localize 'BOB_RESEARCH.RP'}}</strong>
+                        <span class="brm-threshold-label">{{localize 'BOB_RESEARCH.Thresholds'}}:</span>
+                        <ol class="brm-thresholds" aria-label="{{localize 'BOB_RESEARCH.Thresholds'}}">
+                            {{#each topic.markers as |marker|}}
+                            <li class="{{#if marker.reached}}reached{{/if}}" title="{{marker.value}} {{localize 'BOB_RESEARCH.RP'}}">{{marker.value}}</li>
+                            {{/each}}
+                        </ol>
+                    </div>
+                </div>
+                <div class="brm-controls">
+                    <button type="button" class="ui-control icon {{#if topic.discovered}}fa-solid fa-lightbulb-on{{else}}fa-solid fa-lightbulb-slash{{/if}}"
+                            data-brm-action="toggle-discovered" data-tooltip aria-label="{{topic.statusLabel}}"
+                            {{#if topic.prediscovered}}disabled{{/if}}></button>
+                    <button type="button" class="ui-control icon fa-solid fa-message-arrow-up-right"
+                            data-brm-action="send-chat" data-tooltip aria-label="{{localize 'BOB_RESEARCH.Topic.ToChat'}}"
+                            {{#unless topic.hasResults}}disabled{{/unless}}></button>
+                </div>
+            </header>
+
+            <table class="brm-sources" aria-label="{{topic.name}}">
+                <thead>
+                    <tr>
+                        <th scope="col">{{localize 'BOB_RESEARCH.Source'}}</th>
+                        <th scope="col">{{localize 'BOB_RESEARCH.Where'}}</th>
+                        <th scope="col">{{localize 'BOB_RESEARCH.CurrentRP'}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each topic.sources as |source|}}
+                    <tr class="{{#if source.legacy}}brm-legacy-row{{/if}}" data-brm-source="{{source.key}}"
+                        {{#if source.tooltip}}data-tooltip="{{source.tooltip}}"{{/if}}>
+                        <th scope="row">{{source.label}}</th>
+                        <td class="brm-where">
+                            {{#if source.locationLink}}{{{source.locationLink}}}{{else}}{{#if source.where}}{{source.where}}{{else}}—{{/if}}{{/if}}
+                        </td>
+                        <td class="brm-points">
+                            <label class="visually-hidden" for="{{source.inputId}}">{{source.label}} — {{localize 'BOB_RESEARCH.CurrentRP'}}</label>
+                            <input type="number" class="brm-rp-input" id="{{source.inputId}}"
+                                   data-brm-source-input data-brm-source="{{source.key}}"
+                                   min="0" max="{{source.maxPoints}}" step="1" value="{{source.value}}"
+                                   inputmode="numeric" autocomplete="off"
+                                   aria-label="{{source.label}} — {{localize 'BOB_RESEARCH.CurrentRP'}}"
+                                   {{#if source.disabled}}disabled{{/if}}>
+                            <span>/ {{source.maxPoints}}</span>
+                        </td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </section>
+        {{/each}}
+    </div>
+</div>

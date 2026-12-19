@@ -1,0 +1,116 @@
+name: Release module
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_RELEASE_TOKEN: ${{ secrets.FOUNDRY_RELEASE_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build module package
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, zipfile
+          from pathlib import Path
+
+          root = Path(".")
+          manifest = json.loads((root / "module.json").read_text(encoding="utf-8"))
+          tag = os.environ.get("GITHUB_REF_NAME") or f"v{manifest['version']}"
+          version = manifest["version"]
+          if tag != f"v{version}":
+              raise SystemExit(f"Tag {tag} does not match module.json version {version}")
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          base = f"https://github.com/{repo}"
+          release_manifest = dict(manifest)
+          release_manifest["manifest"] = f"{base}/releases/latest/download/module.json"
+          release_manifest["download"] = f"{base}/releases/download/{tag}/bob-research-manager.zip"
+
+          dist = root / "dist"
+          dist.mkdir(exist_ok=True)
+          (dist / "module.json").write_text(json.dumps(release_manifest, indent=2) + "\n", encoding="utf-8")
+
+          include = [
+              "module.json",
+              "scripts",
+              "templates",
+              "styles",
+              "lang",
+              "README.md",
+              "LICENSE",
+              "CHANGELOG.md",
+          ]
+          with zipfile.ZipFile(dist / "bob-research-manager.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+              for item in include:
+                  path = root / item
+                  if path.is_dir():
+                      for file in sorted(path.rglob("*")):
+                          if file.is_file():
+                              archive.write(file, file.relative_to(root).as_posix())
+                  elif path.is_file():
+                      archive.write(path, item)
+                  else:
+                      raise SystemExit(f"Missing required package file: {item}")
+          print(f"Built {dist / 'bob-research-manager.zip'} for {tag}")
+          PY
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/module.json dist/bob-research-manager.zip --clobber
+          else
+            gh release create "$TAG" dist/module.json dist/bob-research-manager.zip \
+              --title "v${TAG#v}" --generate-notes --verify-tag --latest
+          fi
+
+      - name: Publish to Foundry package directory
+        if: ${{ env.FOUNDRY_RELEASE_TOKEN != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          python3 - <<'PY' > release_payload.json
+          import json, os
+          from pathlib import Path
+          manifest = json.loads(Path("module.json").read_text(encoding="utf-8"))
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          payload = {
+              "id": manifest["id"],
+              "release": {
+                  "version": manifest["version"],
+                  "manifest": f"https://github.com/{repo}/releases/download/{tag}/module.json",
+                  "notes": f"https://github.com/{repo}/releases/tag/{tag}",
+                  "compatibility": {
+                      "minimum": manifest["compatibility"]["minimum"],
+                      "verified": manifest["compatibility"]["verified"],
+                      "maximum": manifest["compatibility"].get("maximum", "")
+                  }
+              }
+          }
+          print(json.dumps(payload))
+          PY
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://foundryvtt.com/_api/packages/release_version/" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: ${FOUNDRY_RELEASE_TOKEN}" \
+            --data-binary @release_payload.json

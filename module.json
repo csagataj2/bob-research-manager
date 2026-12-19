@@ -1,0 +1,58 @@
+{
+  "id": "bob-research-manager",
+  "title": "Bastion of Blasphemies Research Manager",
+  "description": "An unofficial companion module for Pathfinder: Bastion of Blasphemies. Replaces the Campaign Manager's Research tab with a source-by-source research table that discovers sources and Maximum RP values from the installed Bastion journals. Requires the PF2e system and the Bastion of Blasphemies module.",
+  "version": "1.0.0",
+  "authors": [
+    {
+      "name": "csagataj2",
+      "url": "https://github.com/csagataj2"
+    }
+  ],
+  "url": "https://github.com/csagataj2/bob-research-manager",
+  "manifest": "https://github.com/csagataj2/bob-research-manager/releases/latest/download/module.json",
+  "download": "https://github.com/csagataj2/bob-research-manager/releases/latest/download/bob-research-manager.zip",
+  "license": "https://github.com/csagataj2/bob-research-manager/blob/main/LICENSE",
+  "readme": "https://github.com/csagataj2/bob-research-manager/blob/main/README.md",
+  "bugs": "https://github.com/csagataj2/bob-research-manager/issues",
+  "changelog": "https://github.com/csagataj2/bob-research-manager/blob/main/CHANGELOG.md",
+  "compatibility": {
+    "minimum": "14.368",
+    "verified": "14",
+    "maximum": "14"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "pf2e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "8.6.1"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "pf2e-bastion-of-blasphemies",
+        "type": "module",
+        "compatibility": {
+          "minimum": "1.0.1",
+          "verified": "1.0.1"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/main.mjs"
+  ],
+  "styles": [
+    "styles/bob-research-manager.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "BOB_RESEARCH": {
+    "Instructions": "Track the Research Points (RP) the PCs have earned for each topic. Source rows, journal links, and Maximum RP values are read from the installed Bastion of Blasphemies journals. Reached thresholds are highlighted beside each topic's total.",
+    "RP": "RP",
+    "Source": "Research source",
+    "Where": "Where",
+    "CurrentRP": "Current RP",
+    "Thresholds": "Thresholds",
+    "Toolbar": {
+      "Settings": "Research source overrides"
+    },
+    "Topic": {
+      "Discovered": "Topic discovered",
+      "Prediscovered": "Topic prediscovered",
+      "Undiscovered": "Topic undiscovered",
+      "ToChat": "Send results to chat"
+    },
+    "Legacy": {
+      "Label": "Previously tracked (source unspecified)",
+      "Hint": "Points imported from the previous Campaign Manager. Reassign them to the source rows and reduce this value to 0."
+    },
+    "Settings": {
+      "Title": "Research Manager Overrides",
+      "MenuName": "Research Manager Overrides",
+      "MenuLabel": "Configure Research Overrides",
+      "MenuHint": "Review or edit per-source labels, Where text, link targets, and Maximum RP overrides for this world.",
+      "StateName": "Research Manager Progress",
+      "OverridesName": "Research Manager Overrides",
+      "OverridesHint": "Per-world overrides for discovered research sources.",
+      "Help": "Overrides are optional. Discovery reads the installed Bastion journals; entries here replace the discovered label, Where text, link destination, or Maximum RP for matching topic and source IDs.",
+      "JSONLabel": "Overrides JSON",
+      "SchemaHelp": "Use { \"topics\": { \"<topicId>\": { \"sources\": { \"<sourcePageId>\": { \"label\": \"...\", \"where\": \"...\", \"maxPoints\": 3, \"pageUuid\": \"...\", \"hash\": \"research\" } } } } }. Source keys are the journal page IDs from each Research Checks link.",
+      "Save": "Save Overrides",
+      "Reset": "Reset Overrides"
+    },
+    "Notifications": {
+      "OverridesSaved": "Research overrides saved.",
+      "OverridesReset": "Research overrides reset.",
+      "ActionFailed": "The research action could not be completed.",
+      "SaveFailed": "Research points could not be saved.",
+      "NoResults": "No research results are available to send to chat.",
+      "Fallback": "The Bastion of Blasphemies research journal layout could not be read. The original Research tab remains available."
+    },
+    "Errors": {
+      "InvalidJSON": "Invalid JSON: {message}",
+      "OverridesObject": "Overrides must be a JSON object.",
+      "OverridesTopics": "The \"topics\" value must be an object keyed by topic ID.",
+      "OverridesTopic": "Each topic override must be an object with a \"sources\" object.",
+      "OverridesSources": "The \"sources\" value must be an object keyed by source ID.",
+      "OverridesSource": "Each source override must be a JSON object.",
+      "OverridesLabel": "A source label override must be text no longer than 500 characters.",
+      "OverridesWhere": "A source Where override must be text no longer than 500 characters.",
+      "OverridesPage": "A source page UUID override must be text no longer than 1000 characters.",
+      "OverridesHash": "A source anchor override must be text no longer than 200 characters.",
+      "OverridesMaxPoints": "A Maximum RP override must be a whole number from 0 to 9999."
+    }
+  }
+}
