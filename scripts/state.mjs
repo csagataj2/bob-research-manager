@@ -101,6 +101,89 @@ export async function migrateLegacyState(discovery) {
 }
 
 /**
+ * Summarize how many topics still contain unresolved legacy RP.
+ * @param {object} discovery
+ * @param {object} [rawState]
+ */
+export function legacyReviewSummary(discovery, rawState = readRawState()) {
+  const state = normalizeState(discovery, rawState);
+  let topics = 0;
+  let points = 0;
+  for (const topic of discovery.topics) {
+    const legacy = state.topics[topic.id]?.legacy ?? 0;
+    if (legacy <= 0) continue;
+    topics += 1;
+    points += legacy;
+  }
+  return {topics, points, pending: topics > 0};
+}
+
+/**
+ * Return topics that still have unassigned legacy RP, with their normalized state.
+ * @param {object} discovery
+ * @param {object} [rawState]
+ */
+export function unresolvedLegacyTopics(discovery, rawState = readRawState()) {
+  const state = normalizeState(discovery, rawState);
+  return discovery.topics
+    .filter((topic) => (state.topics[topic.id]?.legacy ?? 0) > 0)
+    .map((topic) => ({topic, state: state.topics[topic.id]}));
+}
+
+function allocationError(code, details = {}) {
+  const error = new Error(code);
+  error.code = code;
+  Object.assign(error, details);
+  return error;
+}
+
+/**
+ * Move points from a topic's unassigned legacy pool into its source rows.
+ * The total points for the topic remain unchanged.
+ * @param {object} discovery
+ * @param {object} rawState
+ * @param {string} topicId
+ * @param {Record<string, number>} allocations Source id to amount to assign.
+ */
+export function applyLegacyAllocations(discovery, rawState, topicId, allocations = {}) {
+  const state = normalizeState(discovery, rawState);
+  const topic = discovery.topics.find((entry) => entry.id === topicId);
+  const topicState = state.topics[topicId];
+  if (!topic || !topicState) throw allocationError("unknown-topic");
+  if (!topicState.discovered) throw allocationError("unavailable");
+
+  let assigned = 0;
+  const amounts = [];
+  for (const source of topic.sources) {
+    const raw = allocations?.[source.id] ?? 0;
+    const amount = typeof raw === "number"
+      ? raw
+      : (typeof raw === "string" && raw.trim() !== "" ? Number(raw) : NaN);
+    if (!Number.isInteger(amount) || amount < 0) {
+      throw allocationError("invalid-amount", {sourceId: source.id});
+    }
+    const current = topicState.sources[source.id] ?? 0;
+    const capacity = Math.max(0, source.maxPoints - current);
+    if (amount > capacity) {
+      throw allocationError("over-capacity", {sourceId: source.id, capacity});
+    }
+    if (amount > 0) amounts.push([source.id, amount]);
+    assigned += amount;
+  }
+
+  if (assigned > topicState.legacy) throw allocationError("over-legacy", {remaining: topicState.legacy});
+
+  for (const [sourceId, amount] of amounts) {
+    topicState.sources[sourceId] = (topicState.sources[sourceId] ?? 0) + amount;
+  }
+  topicState.legacy -= assigned;
+  state.migrated = true;
+
+  const total = Object.values(topicState.sources).reduce((sum, value) => sum + value, 0) + topicState.legacy;
+  return {state, allocated: assigned, remaining: topicState.legacy, total};
+}
+
+/**
  * Build clamped view data for the Research panel.
  * @param {object} discovery
  * @param {object} rawState

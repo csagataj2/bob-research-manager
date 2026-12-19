@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 - 2026-12-19
+
+- Added a topic-by-topic GM review for assigning previously tracked RP to their sources.
+- Opens automatically at world load for the active GM while any preserved RP remains unassigned, and reopens from the Research toolbar.
+- Keeps topic totals and threshold progress unchanged while moving RP out of the unassigned pool.
+- Leaves unassigned RP pending until the GM allocates it, with later world loads prompting again.
+- Shows per-source capacity limits and a warning when Maximum RP overrides leave too little capacity for the unassigned total.
+- Makes the legacy row read-only in the Research table and directs the GM to the review.
+- Added `openHistoryReview()` and `getLegacyReview()` to the macro API.
+
 ## 1.0.0 - 2026-12-19
 
 - Initial public release.

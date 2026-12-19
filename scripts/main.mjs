@@ -5,11 +5,13 @@ import {
   TEMPLATE_PATHS
 } from "./constants.mjs";
 import {discoverBastionResearch} from "./discovery.mjs";
+import {ResearchHistoryReviewApp} from "./history-review-app.mjs";
 import {sanitizeOverrides} from "./overrides.mjs";
 import {ResearchOverridesApp} from "./settings-app.mjs";
 import {
   buildViewModel,
   clampInt,
+  legacyReviewSummary,
   migrateLegacyState,
   normalizeState,
   readOverrides,
@@ -124,6 +126,7 @@ class ResearchManagerController {
     }
 
     const view = buildViewModel(discovery, readRawState());
+    const review = legacyReviewSummary(discovery, view.state);
     let instructions;
     try {
       instructions = await TextEditor.implementation.enrichHTML(
@@ -140,7 +143,17 @@ class ResearchManagerController {
     try {
       html = await foundry.applications.handlebars.renderTemplate(TEMPLATE_PATHS.panel, {
         instructions,
-        topics: view.topics
+        topics: view.topics,
+        review: {
+          pending: review.pending,
+          topics: review.topics,
+          points: review.points,
+          label: game.i18n.format("BOB_RESEARCH.Review.ToolbarButton", {points: review.points}),
+          tooltip: game.i18n.format("BOB_RESEARCH.Review.ToolbarTooltip", {
+            points: review.points,
+            topics: review.topics
+          })
+        }
       });
     } catch(error) {
       this.#warnFailure(error);
@@ -209,6 +222,10 @@ class ResearchManagerController {
       await new ResearchOverridesApp().render({force: true});
       return;
     }
+    if (action === "open-history-review") {
+      if (game.user.isGM) await new ResearchHistoryReviewApp().render({force: true});
+      return;
+    }
     if (!topicId) return;
 
     try {
@@ -229,7 +246,7 @@ class ResearchManagerController {
   async #handleSourceChange(input) {
     const topicId = input.closest("[data-brm-topic]")?.dataset.brmTopic;
     const sourceId = input.dataset.brmSource;
-    if (!topicId || !sourceId) return;
+    if (!topicId || !sourceId || sourceId === "__legacy__") return;
 
     try {
       const discovery = discoverBastionResearch(readOverrides());
@@ -244,16 +261,10 @@ class ResearchManagerController {
       }
 
       let value;
-      if (sourceId === "__legacy__") {
-        const max = Math.max(topic.sourceMax, topicState.legacy);
-        value = clampInt(input.value, 0, max);
-        topicState.legacy = value;
-      } else {
-        const source = topic.sources.find((entry) => entry.id === sourceId);
-        if (!source) return;
-        value = clampInt(input.value, 0, source.maxPoints);
-        topicState.sources[sourceId] = value;
-      }
+      const source = topic.sources.find((entry) => entry.id === sourceId);
+      if (!source) return;
+      value = clampInt(input.value, 0, source.maxPoints);
+      topicState.sources[sourceId] = value;
       input.value = String(value);
 
       await writeState(state);
@@ -383,22 +394,40 @@ function registerHooks() {
 
   Hooks.once("ready", async () => {
     try {
-      await foundry.applications.handlebars.loadTemplates([TEMPLATE_PATHS.panel, TEMPLATE_PATHS.settings]);
+      await foundry.applications.handlebars.loadTemplates([
+        TEMPLATE_PATHS.panel,
+        TEMPLATE_PATHS.settings,
+        TEMPLATE_PATHS.historyReview
+      ]);
     } catch(error) {
       console.error(`${MODULE_ID} | Could not load templates`, error);
     }
 
+    let discovery = null;
     if (game.user.isGM) {
       try {
-        const discovery = discoverBastionResearch(readOverrides());
+        discovery = discoverBastionResearch(readOverrides());
         if (discovery.topics.length) await migrateLegacyState(discovery);
       } catch(error) {
         console.error(`${MODULE_ID} | Could not migrate legacy research progress`, error);
       }
     }
 
+    if (game.user.isActiveGM) {
+      try {
+        discovery ??= discoverBastionResearch(readOverrides());
+        if (legacyReviewSummary(discovery, readRawState()).pending) {
+          await new ResearchHistoryReviewApp().render({force: true});
+        }
+      } catch(error) {
+        console.error(`${MODULE_ID} | Could not open the research origin review`, error);
+      }
+    }
+
     controller.refreshOpenManager();
   });
+
+  Hooks.on("bobResearchManager.stateChanged", () => controller.refreshOpenManager());
 
   const onApplicationRender = (app) => {
     if (app?.id === BOB_MANAGER_ID) void controller.attach(app);
@@ -426,10 +455,18 @@ registerHooks();
 
 const api = {
   openSettings: () => new ResearchOverridesApp().render({force: true}),
+  openHistoryReview: () => {
+    if (!game.user.isGM) {
+      ui.notifications.warn(game.i18n.localize("BOB_RESEARCH.Review.GmOnly"));
+      return null;
+    }
+    return new ResearchHistoryReviewApp().render({force: true});
+  },
   refresh: () => controller.refreshOpenManager(),
   discover: () => discoverBastionResearch(readOverrides()),
   getState: () => readRawState(),
   getOverrides: () => readOverrides(),
+  getLegacyReview: () => legacyReviewSummary(discoverBastionResearch(readOverrides()), readRawState()),
   setOverrides: async (value) => {
     const sanitized = sanitizeOverrides(value);
     await game.settings.set(MODULE_ID, SETTING_KEYS.overrides, sanitized);

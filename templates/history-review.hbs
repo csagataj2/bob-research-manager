@@ -1,0 +1,100 @@
+<div class="brm-history-review"{{#if topic}} data-brm-topic="{{topic.id}}" data-brm-legacy="{{topic.legacy}}"{{/if}}>
+    {{#if empty}}
+    <div class="brm-review-body">
+        <div class="brm-review-empty">
+            <i class="fa-solid fa-circle-check" inert></i>
+            <p>{{#if loadError}}{{loadErrorText}}{{else}}{{localize 'BOB_RESEARCH.Review.Empty'}}{{/if}}</p>
+        </div>
+    </div>
+    <footer class="brm-review-actions">
+        <span></span>
+        <button type="button" class="brm-button brm-button-primary" data-action="later">
+            {{localize 'BOB_RESEARCH.Review.Close'}}
+        </button>
+    </footer>
+    {{else}}
+    <div class="brm-review-body">
+        <p class="brm-review-intro">{{intro}}</p>
+
+        <section class="brm-review-topic">
+            <header class="brm-review-topic-header">
+                <div class="brm-review-topic-heading">
+                    <p class="brm-review-step">{{stepLabel}}</p>
+                    <h3 class="brm-review-topic-title">{{{topic.pageLink}}}</h3>
+                </div>
+                <div class="brm-review-topic-total">
+                    <strong>{{topic.points}} {{localize 'BOB_RESEARCH.RP'}}</strong>
+                    <ol class="brm-thresholds" aria-label="{{localize 'BOB_RESEARCH.Thresholds'}}">
+                        {{#each topic.markers as |marker|}}
+                        <li class="{{#if marker.reached}}reached{{/if}}" title="{{marker.value}} {{localize 'BOB_RESEARCH.RP'}}">{{marker.value}}</li>
+                        {{/each}}
+                    </ol>
+                </div>
+            </header>
+
+            <div class="brm-review-summary" aria-live="polite">
+                <div class="brm-review-summary-item">
+                    <span>{{localize 'BOB_RESEARCH.Review.Unassigned'}}</span>
+                    <strong>{{topic.legacy}} {{localize 'BOB_RESEARCH.RP'}}</strong>
+                </div>
+                <div class="brm-review-summary-item brm-review-remaining">
+                    <span>{{localize 'BOB_RESEARCH.Review.Remaining'}}</span>
+                    <strong><span data-brm-remaining>{{topic.legacy}}</span> {{localize 'BOB_RESEARCH.RP'}}</strong>
+                </div>
+                <div class="brm-review-summary-item">
+                    <span>{{localize 'BOB_RESEARCH.Review.SourceCapacity'}}</span>
+                    <strong>{{topic.capacityTotal}} {{localize 'BOB_RESEARCH.RP'}}</strong>
+                </div>
+            </div>
+
+            <p class="brm-review-help">{{localize 'BOB_RESEARCH.Review.AssignHelp'}}</p>
+            {{#if topic.capacityShortfall}}
+            <p class="brm-review-warning" role="alert">{{capacityWarning}}</p>
+            {{/if}}
+            <p class="brm-review-inline-error" data-brm-allocation-error role="alert"></p>
+
+            <table class="brm-review-sources" aria-label="{{topic.name}}">
+                <thead>
+                    <tr>
+                        <th scope="col">{{localize 'BOB_RESEARCH.Source'}}</th>
+                        <th scope="col">{{localize 'BOB_RESEARCH.Where'}}</th>
+                        <th scope="col">{{localize 'BOB_RESEARCH.Review.Current'}}</th>
+                        <th scope="col">{{localize 'BOB_RESEARCH.Review.Assign'}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each topic.sources as |source|}}
+                    <tr data-brm-review-source="{{source.id}}">
+                        <th scope="row">{{source.label}}</th>
+                        <td class="brm-review-where">
+                            {{#if source.locationLink}}{{{source.locationLink}}}{{else}}{{#if source.where}}{{source.where}}{{else}}—{{/if}}{{/if}}
+                        </td>
+                        <td class="brm-review-current">{{source.current}} / {{source.maxPoints}}</td>
+                        <td class="brm-review-assign">
+                            <label class="visually-hidden" for="{{source.inputId}}">{{source.assignAriaLabel}}</label>
+                            <input type="number" class="brm-review-input" id="{{source.inputId}}"
+                                   data-brm-allocation data-source-id="{{source.id}}"
+                                   min="0" max="{{source.capacity}}" step="1" value="0"
+                                   inputmode="numeric" autocomplete="off"
+                                   aria-label="{{source.assignAriaLabel}}"
+                                   {{#unless source.capacity}}disabled{{/unless}}>
+                            <span class="brm-review-capacity">{{source.capacityLabel}}</span>
+                        </td>
+                    </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    <footer class="brm-review-actions">
+        <button type="button" class="brm-button" data-action="later"
+                data-tooltip aria-label="{{localize 'BOB_RESEARCH.Review.LaterTooltip'}}">
+            {{localize 'BOB_RESEARCH.Review.Later'}}
+        </button>
+        <button type="button" class="brm-button brm-button-primary" data-action="next">
+            {{#if isLast}}{{localize 'BOB_RESEARCH.Review.Finish'}}{{else}}{{localize 'BOB_RESEARCH.Review.SaveNext'}}{{/if}}
+        </button>
+    </footer>
+    {{/if}}
+</div>

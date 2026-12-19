@@ -17,7 +17,41 @@
     },
     "Legacy": {
       "Label": "Previously tracked (source unspecified)",
-      "Hint": "Points imported from the previous Campaign Manager. Reassign them to the source rows and reduce this value to 0."
+      "Hint": "Points imported from the previous Campaign Manager. Use Review RP origins to assign them to sources."
+    },
+    "Review": {
+      "Title": "Where Did These RP Come From?",
+      "ToolbarButton": "Resolve RP ({points})",
+      "ToolbarTooltip": "Review the origins of {points} previously tracked Research Points across {topics} topics.",
+      "Step": "Topic {current} of {total}",
+      "Intro": "This world has {points} recorded RP across {topics} topics whose sources were not tracked. Assign them to the sources that earned them. Points move out of the unassigned pool, so topic totals and thresholds do not change.",
+      "Unassigned": "Unassigned from previous manager",
+      "Remaining": "Remaining unassigned",
+      "SourceCapacity": "Available source capacity",
+      "Current": "Current RP",
+      "Assign": "Assign RP",
+      "Capacity": "up to {capacity}",
+      "AssignLabel": "{source} — assign previously tracked RP (up to {capacity})",
+      "AssignHelp": "Enter how many unassigned RP came from each source. Any RP left unassigned will be requested again at the next world load.",
+      "CapacityWarning": "This topic has {legacy} unassigned RP, but its sources can hold only {capacity} more. Increase Maximum RP overrides or assign what fits; the remainder stays pending.",
+      "Resolve": "Review RP origins",
+      "Close": "Close",
+      "Later": "Ask Me Later",
+      "LaterTooltip": "Leave remaining RP unassigned for now. This review will open again at the next world load.",
+      "SaveNext": "Save & Next",
+      "Finish": "Finish",
+      "Empty": "All previously tracked Research Points have been assigned to sources.",
+      "GmOnly": "Only a GM can review where previously tracked Research Points came from.",
+      "LoadFailed": "The Bastion research journals could not be loaded for review. The review will be available again after the journals can be read.",
+      "Complete": "Research origin review complete.",
+      "RemainingNotice": "Research origin review complete for this pass. {topics} topic(s) still have {points} unassigned RP and will be requested again at the next world load.",
+      "Errors": {
+        "InvalidAmount": "Assigned RP must be a whole number between 0 and the available capacity.",
+        "OverCapacity": "A source cannot receive more RP than its remaining capacity.",
+        "OverLegacy": "You cannot assign more RP than the unassigned total for this topic.",
+        "UnknownTopic": "The research topic could not be found.",
+        "Unavailable": "The research topic is not currently available for assignment."
+      }
     },
     "Settings": {
       "Title": "Research Manager Overrides",

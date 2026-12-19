@@ -11,6 +11,7 @@ It replaces the **Research** tab inside the existing Campaign Manager with a sou
 - Keeps the **Send Results to Chat** action and its expandable result entries.
 - Preserves the Campaign Manager's original height on the other three tabs and doubles it only while Research is open.
 - Stores progress in its own world setting and imports existing Bastion research totals once on first run.
+- Guides the active GM through assigning previously tracked RP to their sources at world load, without changing topic totals or thresholds.
 
 This module does not contain Bastion module code, journal text, artwork, fonts, or packs. It reads the journals from the copy of *Bastion of Blasphemies* already installed in your world. It is not affiliated with or endorsed by Paizo Inc. or Foundry Gaming LLC.
 
@@ -46,8 +47,11 @@ Maximum RP values follow the installed journals, which are the primary rules ref
 Progress is stored in the world setting **Research Manager Progress**. On first run, the module reads the original Bastion campaign research setting once:
 
 - Discovered/undiscovered state is carried over.
-- Existing points are preserved as a **Previously tracked (source unspecified)** row under each topic. Reassign those points to the actual source rows and reduce the legacy row to `0` when convenient.
-- The original Bastion setting is not modified.
+- Existing points are preserved as a **Previously tracked (source unspecified)** row under each topic. The original Bastion setting is not modified.
+- While any preserved RP remains unassigned, the active GM receives a topic-by-topic **Where Did These RP Come From?** review at world load. The GM can also reopen it with the **Resolve RP** button in the Research toolbar or the legacy row's review button.
+- Assigning RP moves it from the unassigned pool into the chosen source rows. Topic totals and reached thresholds do not change.
+- **Ask Me Later** or closing the review leaves the remaining RP unassigned. The review opens again at the next world load, and the **Resolve RP** button stays visible until every preserved point has been allocated.
+- If Maximum RP overrides leave less source capacity than the unassigned total, the review shows the shortfall. Assign what fits and raise the caps with overrides to resolve the remainder.
 
 If the installed journal layout cannot be parsed, the module leaves the original Bastion Research tab untouched and shows a warning.
 
@@ -93,6 +97,8 @@ The module exposes `globalThis.bobResearchManager` and `game.modules.get("bob-re
 
 ```js
 bobResearchManager.openSettings();
+bobResearchManager.openHistoryReview();
+bobResearchManager.getLegacyReview();
 bobResearchManager.refresh();
 bobResearchManager.discover();
 bobResearchManager.getState();

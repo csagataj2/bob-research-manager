@@ -1,10 +1,19 @@
 <div class="bob-research-manager">
     <header class="brm-toolbar">
         <p class="brm-instructions">{{{instructions}}}</p>
-        <button type="button" class="brm-settings-button" data-brm-action="open-settings"
-                data-tooltip aria-label="{{localize 'BOB_RESEARCH.Toolbar.Settings'}}">
-            <i class="fa-solid fa-sliders" inert></i>
-        </button>
+        <div class="brm-toolbar-actions">
+            {{#if review.pending}}
+            <button type="button" class="brm-review-button" data-brm-action="open-history-review"
+                    data-tooltip aria-label="{{review.tooltip}}">
+                <i class="fa-solid fa-clock-rotate-left" inert></i>
+                <span>{{review.label}}</span>
+            </button>
+            {{/if}}
+            <button type="button" class="brm-settings-button" data-brm-action="open-settings"
+                    data-tooltip aria-label="{{localize 'BOB_RESEARCH.Toolbar.Settings'}}">
+                <i class="fa-solid fa-sliders" inert></i>
+            </button>
+        </div>
     </header>
 
     <div class="brm-topics scrollable">
@@ -50,6 +59,13 @@
                             {{#if source.locationLink}}{{{source.locationLink}}}{{else}}{{#if source.where}}{{source.where}}{{else}}—{{/if}}{{/if}}
                         </td>
                         <td class="brm-points">
+                            {{#if source.legacy}}
+                            <span class="brm-legacy-value">{{source.value}} {{localize 'BOB_RESEARCH.RP'}}</span>
+                            <button type="button" class="brm-inline-review-button" data-brm-action="open-history-review"
+                                    data-tooltip aria-label="{{localize 'BOB_RESEARCH.Review.Resolve'}}">
+                                <i class="fa-solid fa-clock-rotate-left" inert></i>
+                            </button>
+                            {{else}}
                             <label class="visually-hidden" for="{{source.inputId}}">{{source.label}} — {{localize 'BOB_RESEARCH.CurrentRP'}}</label>
                             <input type="number" class="brm-rp-input" id="{{source.inputId}}"
                                    data-brm-source-input data-brm-source="{{source.key}}"
@@ -58,6 +74,7 @@
                                    aria-label="{{source.label}} — {{localize 'BOB_RESEARCH.CurrentRP'}}"
                                    {{#if source.disabled}}disabled{{/if}}>
                             <span>/ {{source.maxPoints}}</span>
+                            {{/if}}
                         </td>
                     </tr>
                     {{/each}}

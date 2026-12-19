@@ -9,7 +9,8 @@ export const SETTING_KEYS = Object.freeze({
 
 export const TEMPLATE_PATHS = Object.freeze({
   panel: `modules/${MODULE_ID}/templates/research-panel.hbs`,
-  settings: `modules/${MODULE_ID}/templates/settings.hbs`
+  settings: `modules/${MODULE_ID}/templates/settings.hbs`,
+  historyReview: `modules/${MODULE_ID}/templates/history-review.hbs`
 });
 
 export const DEFAULT_SETTINGS_STATE = Object.freeze({
