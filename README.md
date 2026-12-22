@@ -15,6 +15,18 @@ It replaces the **Research** tab inside the existing Campaign Manager with a sou
 
 This module does not contain Bastion module code, journal text, artwork, fonts, or packs. It reads the journals from the copy of *Bastion of Blasphemies* already installed in your world. It is not affiliated with or endorsed by Paizo Inc. or Foundry Gaming LLC.
 
+## Screenshots
+
+![Research tab showing per-source RP tracking, journal links, and reached thresholds](docs/images/research-panel.png)
+
+*The Research tab with per-source RP tracking and reached thresholds.*
+
+![Guided RP origin review wizard with unassigned RP, source capacities, and allocation inputs](docs/images/rp-origin-review.png)
+
+*The guided GM review for assigning previously tracked RP to their sources.*
+
+Screenshots use illustrative sample data.
+
 ## Requirements
 
 - Foundry Virtual Tabletop 14 (minimum 14.368, verified 14)
