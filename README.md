@@ -8,6 +8,9 @@ It replaces the **Research** tab inside the existing Campaign Manager with a sou
 - Reads each source's **Maximum RP** from the journal's Research section, including topic-specific caps.
 - Links topic titles and Where entries to the journal pages and their `#research` sections.
 - Tracks points per source, derives topic totals from those rows, and highlights reached thresholds.
+- Shows the final reward threshold as the primary topic cap, with possible RP from sources and any surplus shown separately.
+- Discovers general bonus research pools from the journals, tracks optional bonus RP in a collapsible section, and limits shared bonus capacity to the final threshold.
+- Shows source-rule tooltips, chapter nightmare research DCs, and threshold-based world notes as links to the installed journals.
 - Keeps the **Send Results to Chat** action and its expandable result entries.
 - Preserves the Campaign Manager's original height on the other three tabs and doubles it only while Research is open.
 - Stores progress in its own world setting and imports existing Bastion research totals once on first run.
@@ -47,12 +50,24 @@ Enable **Bastion of Blasphemies Research Manager** in your world. The original C
 
 When the Campaign Manager renders its Research tab, the module:
 
-1. Reads the 18 research topic IDs and pages from the installed Bastion campaign data.
+1. Reads the research topic IDs and pages from the installed Bastion campaign data.
 2. Parses each topic page's **Research Checks** line for source labels, links, and area/chapter references. It also uses each link's `#research` anchor.
 3. Reads the linked source journal page's **Maximum RP** text. Most sources have a single cap; sources that serve several topics use their topic-specific clauses.
-4. Applies any world overrides, then renders the research table.
+4. Scans the installed journals for general bonus research pools, including pages that allow research on any topic with a per-day cap or an exchange rate, and records their extracted limits, checks, and excluded topics.
+5. Reads research-related chapter notes and quantitative threshold triggers to build tooltips and journal-linked world notes. Journal prose is never copied into the module.
+6. Applies any world overrides, then renders the research table.
 
 Maximum RP values follow the installed journals, which are the primary rules reference. Public overrides are not bundled with the module.
+
+## Bonus pools, thresholds, and world notes
+
+- Each topic header shows earned RP / final reward threshold. The header also shows the total possible from the topic's listed sources, plus a surplus badge when source totals exceed the final threshold.
+- Eligible topics get a collapsible **Bonus sources** section for general research pools discovered from the journals. Bonus rows share capacity up to the final reward threshold; excluded topics are omitted.
+- The bonus section opens automatically when bonus RP is recorded or when the listed topic sources cannot reach the final threshold. Bonus RP counts toward totals and threshold results normally.
+- Bonus RP is stored separately from regular source rows and is never used as a target for the legacy RP origin review.
+- Source rows show tooltips for shared pools and special rules. Chapter-based source rows include the research and nightmare DCs discovered from the matching journal pages.
+- Threshold-based world notes appear as links to the relevant installed journal pages; reaching the threshold highlights the note.
+- All names, caps, DCs, links, exclusions, and triggers are extracted at runtime from the installed campaign module. The module stores no book text or Bastion data.
 
 ## Progress and migration
 
@@ -74,7 +89,7 @@ Open **Research Manager Overrides** from either:
 - The sliders button in the Research tab toolbar, or
 - **Game Settings → Configure Settings → Module Settings → Bastion of Blasphemies Research Manager overrides**.
 
-Overrides are optional and stored per world. Use them to customize a source's display label, Where text, link target, or Maximum RP without changing the module or the Bastion journals.
+Overrides are optional and stored per world. Use them to customize a source's display label, Where text, link target, or Maximum RP without changing the module or the Bastion journals. Optional bonus-pool overrides can adjust discovered bonus pool labels, links, numeric limits, or exclusions.
 
 ```json
 {
@@ -90,17 +105,29 @@ Overrides are optional and stored per world. Use them to customize a source's di
         }
       }
     }
+  },
+  "bonusPools": {
+    "<poolId>": {
+      "label": "Displayed bonus pool label",
+      "where": "Area reference",
+      "maxPerDay": 3,
+      "rpPerCheck": 2,
+      "excludeTopics": ["<topicId>"],
+      "pageUuid": "JournalEntry.xxxxxxxxxxxxxxxx.JournalEntryPage.yyyyyyyyyyyyyyyy",
+      "hash": ""
+    }
   }
 }
 ```
 
 - `topicId` is the key used in the Bastion campaign setting's `research` object.
 - `sourcePageId` is the page ID from the source's **Research Checks** link (the final component of its UUID). This key is independent of the source label.
-- All fields inside a source override are optional.
+- All fields inside a source or bonus pool override are optional.
 - `label` replaces the source name shown in the first column.
 - `where` replaces the text shown in the Where column.
 - `maxPoints` overrides the journal-derived Maximum RP and must be a whole number from 0 to 9999.
 - `pageUuid` and `hash` override the journal page/anchor opened by the Where link. If only `where` is changed, the link continues to use the journal-discovered source page.
+- `bonusPools` keys are the discovered pool IDs returned by `bobResearchManager.discover().bonusPools`. `maxPerDay` and `rpPerCheck` accept whole numbers from 0 to 9999; `excludeTopics` is an array of topic IDs.
 - Click **Reset Overrides** to clear all overrides.
 
 ## Macro/API
@@ -112,7 +139,7 @@ bobResearchManager.openSettings();
 bobResearchManager.openHistoryReview();
 bobResearchManager.getLegacyReview();
 bobResearchManager.refresh();
-bobResearchManager.discover();
+bobResearchManager.discover(); // includes bonusPools, source rule metadata, and world hints
 bobResearchManager.getState();
 bobResearchManager.getOverrides();
 await bobResearchManager.setOverrides({version: 1, topics: {}});

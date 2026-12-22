@@ -1,8 +1,8 @@
 {
   "id": "bob-research-manager",
   "title": "Bastion of Blasphemies Research Manager",
-  "description": "An unofficial companion module for Pathfinder: Bastion of Blasphemies. Replaces the Campaign Manager's Research tab with a source-by-source research table that discovers sources and Maximum RP values from the installed Bastion journals. Includes a guided GM review for attributing previously tracked RP to its sources. Requires the PF2e system and the Bastion of Blasphemies module.",
-  "version": "1.1.0",
+  "description": "An unofficial companion module for Pathfinder: Bastion of Blasphemies. Replaces the Campaign Manager's Research tab with a source-by-source research table that discovers sources, Maximum RP values, general bonus pools, rule tooltips, and threshold notes from the installed Bastion journals. Includes a guided GM review for attributing previously tracked RP to its sources. Requires the PF2e system and the Bastion of Blasphemies module.",
+  "version": "1.2.0",
   "authors": [
     {
       "name": "csagataj2",

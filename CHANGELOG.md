@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 - 2026-12-22
+
+- Added runtime discovery of general bonus research pools from the installed Bastion journals, including per-day and per-trade limits and excluded topics.
+- Added collapsible bonus-source rows for eligible topics; shared bonus capacity stops at the final reward threshold.
+- Changed the topic header to show earned RP / final reward threshold as the primary value, with possible RP from sources and any surplus shown separately.
+- Added source-rule tooltips for shared pools and bonus pools.
+- Added chapter nightmare research and DC tooltips discovered from the installed journals.
+- Added threshold-based world notes linking to the related journal pages.
+- Added optional `bonusPools` fields to world overrides.
+- Kept all journal prose and Bastion data out of the module; only runtime-extracted facts and links are displayed.
+
 ## 1.1.0 - 2026-12-19
 
 - Added a topic-by-topic GM review for assigning previously tracked RP to their sources.

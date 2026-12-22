@@ -1,6 +1,7 @@
 import {BOB_MODULE_ID, MODULE_ID} from "./constants.mjs";
 
 const UUID_TOKEN_PATTERN = /@UUID\[([^\]]+)\]\{([^}]+)\}/g;
+const CHECK_TOKEN_PATTERN = /@Check\[([^\]]+)\]/g;
 
 /** @param {string} value */
 export function normalizeText(value) {
@@ -31,6 +32,15 @@ function capitalizeFirst(value) {
 }
 
 /** @param {string} value */
+function titleCase(value) {
+  return normalizeText(String(value ?? "").replace(/[-_]+/g, " "))
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => `${word[0].toLocaleUpperCase()}${word.slice(1)}`)
+    .join(" ");
+}
+
+/** @param {string} value */
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -42,10 +52,17 @@ function createTemplate(html) {
   return template;
 }
 
-/** Convert journal text with module syntax to plain text for rule parsing. */
-function journalText(page) {
-  const raw = String(page?.text?.content ?? "").replace(UUID_TOKEN_PATTERN, (_match, _uuid, label) => label);
+/** Convert raw journal HTML with module syntax to normalized plain text. */
+function journalTextFromHtml(html) {
+  const raw = String(html ?? "")
+    .replace(UUID_TOKEN_PATTERN, (_match, _uuid, label) => label)
+    .replace(CHECK_TOKEN_PATTERN, " ");
   return normalizeText(createTemplate(raw).content.textContent);
+}
+
+/** Convert a journal page with module syntax to plain text for rule parsing. */
+function journalText(page) {
+  return journalTextFromHtml(page?.text?.content ?? "");
 }
 
 /** Extract a normalized Where label from the parenthetical after a Research Checks link. */
@@ -59,20 +76,26 @@ export function formatWhere(raw) {
 /** Topic aliases used to resolve topic-specific Maximum RP clauses. */
 export function topicAliases(topicName) {
   const normalized = normalizeKey(topicName);
-  const aliases = new Set([normalized, normalized.replace(/^the /, "")]);
-  const words = normalized.split(" ").filter(Boolean);
-  if (words.length >= 2 && words.at(-1) === "arudora") aliases.add(words[0]);
+  const base = normalized.replace(/^the /, "");
+  const aliases = new Set([normalized, base]);
+  const words = base.split(" ").filter(Boolean);
+  if (words.length >= 2) aliases.add(words[0]);
 
-  if (normalized === "the arudoras" || normalized === "arudoras") {
-    aliases.add("the arudora family as a whole");
-    aliases.add("arudora family as a whole");
-    aliases.add("the arudora family");
-    aliases.add("arudora family");
+  // A plural collective name such as "the <name>s" can be referenced as a family.
+  const collective = /^the ([a-z]+)s$/.exec(normalized);
+  if (collective) {
+    const stem = collective[1];
+    aliases.add(`the ${stem} family as a whole`);
+    aliases.add(`${stem} family as a whole`);
+    aliases.add(`the ${stem} family`);
+    aliases.add(`${stem} family`);
   }
-  if (normalized === "the bastardhall curse") {
-    aliases.add("bastardhall curse");
-    aliases.add("the curse");
-    aliases.add("curse");
+
+  // A titled name such as "the <place> <noun>" can be shortened to its final noun.
+  if (normalized.startsWith("the ") && words.length >= 2) {
+    const head = words.at(-1);
+    aliases.add(`the ${head}`);
+    aliases.add(head);
   }
   return [...aliases];
 }
@@ -86,7 +109,7 @@ export function topicAliases(topicName) {
 export function parseMaxRPPointClause(clause, topicName) {
   const text = normalizeText(clause).toLowerCase();
   const pieces = [];
-  const pattern = /(\d+)\s*(?:per\s+(?:topic|arudora))?\s*(?:\(([^)]*)\))?/gi;
+  const pattern = /(\d+)\s*(?:per\s+[a-z][a-z'’-]*)?\s*(?:\(([^)]*)\))?/gi;
   for (const match of text.matchAll(pattern)) {
     const value = Number(match[1]);
     if (!Number.isSafeInteger(value)) continue;
@@ -243,6 +266,330 @@ function pageAnchor(page, name, hash) {
   return anchor.outerHTML;
 }
 
+/** @param {string} raw @returns {{skill: string, dc: number|null, name: string, options: string}} */
+function parseCheckData(raw) {
+  const parts = String(raw ?? "").split("|").map((part) => part.trim());
+  const skill = titleCase(normalizeKey(parts[0] ?? ""));
+  const fields = {};
+  for (const part of parts.slice(1)) {
+    const index = part.indexOf(":");
+    if (index <= 0) continue;
+    fields[part.slice(0, index).trim().toLowerCase()] = part.slice(index + 1).trim();
+  }
+  const dc = Number(fields.dc);
+  return {
+    skill,
+    dc: Number.isFinite(dc) ? dc : null,
+    name: fields.name ?? "",
+    options: fields.options ?? ""
+  };
+}
+
+/** @param {{name: string, options: string}} check */
+function isResearchCheck(check) {
+  return check.name.toLowerCase() === "research"
+    || check.options.toLowerCase().includes("action:research");
+}
+
+/** @param {string} html @param {{researchOnly?: boolean}} [options] */
+function parseChecks(html, {researchOnly = false} = {}) {
+  const checks = [];
+  const source = String(html ?? "");
+  for (const match of source.matchAll(/@Check\[([^\]]+)\]/g)) {
+    const check = parseCheckData(match[1]);
+    if (check.dc === null) continue;
+    if (researchOnly && !isResearchCheck(check)) continue;
+    checks.push(check);
+  }
+  return checks;
+}
+
+/** @param {{skill: string, dc: number}[]} checks */
+function dedupeChecks(checks) {
+  const seen = new Set();
+  const results = [];
+  for (const check of checks) {
+    const key = `${check.skill}:${check.dc}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    results.push(check);
+  }
+  return results;
+}
+
+/** @param {object[]} topics */
+function buildTopicAliasEntries(topics) {
+  const entries = [];
+  for (const topic of topics) {
+    const aliases = new Set(
+      [topic.name, ...topicAliases(topic.name)]
+        .map((alias) => normalizeText(alias).toLowerCase())
+        .filter(Boolean)
+    );
+    for (const alias of aliases) entries.push({topicId: topic.id, alias});
+  }
+  entries.sort((a, b) => b.alias.length - a.alias.length);
+  return entries;
+}
+
+/** @param {string} text @param {{topicId: string, alias: string}[]} aliasEntries */
+function topicIdsInText(text, aliasEntries) {
+  const normalized = ` ${normalizeText(text).toLowerCase()} `;
+  const ids = new Set();
+  for (const entry of aliasEntries) {
+    if (ids.has(entry.topicId)) continue;
+    const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(entry.alias)}(?:[^a-z0-9]|$)`, "i");
+    if (pattern.test(normalized)) ids.add(entry.topicId);
+  }
+  return [...ids];
+}
+
+/** @param {string} text @param {{topicId: string, alias: string}[]} aliasEntries */
+function findExcludedTopicIds(text, aliasEntries) {
+  const ids = new Set();
+  const normalized = normalizeText(text);
+  const patterns = [
+    /\bonly\s+the\s+topic\s+of\s+([^.;]+?)\s+can(?:'|’)?t\s+be\s+researched/gi,
+    /\bwith\s+the\s+exception\s+of\s+([^.;]+)/gi,
+    /\bexcept(?:\s+for)?\s+([^.;]+)/gi,
+    /\bexcluding\s+([^.;]+)/gi,
+    /\bnot\s+available\s+for\s+([^.;]+)/gi
+  ];
+  for (const pattern of patterns) {
+    for (const match of normalized.matchAll(pattern)) {
+      for (const topicId of topicIdsInText(match[1], aliasEntries)) ids.add(topicId);
+    }
+  }
+  return [...ids];
+}
+
+/** @param {string} value */
+function chapterRank(value) {
+  const match = /^\s*(\d+)\b/.exec(String(value ?? ""));
+  return match ? Number(match[1]) : 100000;
+}
+
+/** @param {JournalEntryPage[]} pages */
+function parseNightmareDetails(pageById, pageEntries) {
+  const nightmares = [];
+  for (const page of pageById.values()) {
+    const content = String(page?.text?.content ?? "");
+    if (!/resist\s+nightmare/i.test(journalTextFromHtml(content))) continue;
+    const template = createTemplate(content);
+    let title = "";
+    let resistDc = null;
+    let checks = [];
+
+    for (const section of template.content.querySelectorAll("section.stats")) {
+      const sectionHtml = section.innerHTML ?? "";
+      const sectionText = journalTextFromHtml(sectionHtml);
+      const headerText = normalizeText(section.querySelector("header")?.textContent ?? "");
+      if (/resist\s+nightmare/i.test(sectionText)) {
+        const index = sectionHtml.toLowerCase().indexOf("resist nightmare");
+        const resistHtml = sectionHtml.slice(index, index + 500);
+        const resistCheck = parseChecks(resistHtml).find((check) => !isResearchCheck(check))
+          ?? parseChecks(resistHtml)[0];
+        if (resistCheck) resistDc = resistCheck.dc;
+      }
+      const researchChecks = dedupeChecks(parseChecks(sectionHtml, {researchOnly: true}));
+      if (researchChecks.length) {
+        checks = researchChecks;
+        title = headerText;
+      }
+    }
+    if (!checks.length) continue;
+    const meta = pageEntries.get(page.id);
+    nightmares.push({
+      pageId: page.id,
+      pageName: page.name ?? "",
+      chapter: meta?.parentName ?? page.parent?.name ?? "",
+      title,
+      resistDc,
+      checks,
+      order: meta?.order ?? 0
+    });
+  }
+  nightmares.sort((a, b) => a.order - b.order);
+  return nightmares.map(({order, ...nightmare}) => nightmare);
+}
+
+/** @param {object[]} topics */
+function annotateSourceUsage(topics) {
+  const usage = new Map();
+  for (const topic of topics) {
+    const seen = new Set();
+    for (const source of topic.sources) {
+      const id = source.sourcePageId ?? source.key;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      usage.set(id, (usage.get(id) ?? 0) + 1);
+    }
+  }
+  for (const topic of topics) {
+    for (const source of topic.sources) {
+      const id = source.sourcePageId ?? source.key;
+      source.sharedTopicCount = usage.get(id) ?? 1;
+    }
+  }
+}
+
+/**
+ * Find global bonus research pools from journal text: repeatable per-day pools
+ * and per-check exchange pools that can research any topic, with exceptions.
+ */
+function discoverBonusPools(pageById, pageEntries, topics, overrides) {
+  const pools = [];
+  const aliasEntries = buildTopicAliasEntries(topics);
+  const regularSourcePageIds = new Set(
+    topics
+      .flatMap((topic) => topic.sources.map((source) => source.sourcePageId))
+      .filter(Boolean)
+  );
+
+  const addPool = (pool, page) => {
+    if (!pool || pools.some((entry) => entry.id === pool.id)) return;
+    const override = overrides?.bonusPools?.[pool.id] ?? {};
+    if (typeof override.label === "string" && override.label) pool.label = override.label;
+    if (typeof override.where === "string") pool.where = override.where;
+    if (Number.isInteger(override.maxPerDay)) pool.maxPerDay = override.maxPerDay;
+    if (Number.isInteger(override.rpPerCheck)) pool.rpPerCheck = override.rpPerCheck;
+    if (Array.isArray(override.excludeTopics)) pool.excludedTopicIds = [...new Set(override.excludeTopics)];
+
+    let linkPage = page;
+    if (typeof override.pageUuid === "string" && override.pageUuid) {
+      try {
+        const document = globalThis.fromUuidSync?.(override.pageUuid);
+        if (document?.documentName === "JournalEntryPage") linkPage = document;
+      } catch(error) {
+        console.warn(`${MODULE_ID} | Could not resolve bonus-pool override page`, override.pageUuid, error);
+      }
+    }
+    const hash = typeof override.hash === "string" ? override.hash : "";
+    const linkText = pool.where || pool.label || page?.name || "";
+    pool.locationLink = linkPage ? pageAnchor(linkPage, linkText, hash) : "";
+    pools.push(pool);
+  };
+
+  for (const page of pageById.values()) {
+    if (regularSourcePageIds.has(page.id)) continue;
+    const template = createTemplate(page?.text?.content ?? "");
+    for (const section of template.content.querySelectorAll("section.research")) {
+      const sectionHtml = section.innerHTML ?? "";
+      const sectionText = journalTextFromHtml(sectionHtml);
+      const headerText = normalizeText(section.querySelector("header")?.textContent ?? "");
+      const anyTopic = /any\s+research\s+topic/i.test(headerText)
+        || /any\s+and\s+all\s+of\s+the\s+research\s+topics/i.test(sectionText);
+      if (!anyTopic) continue;
+      const daily = sectionText.match(/maximum\s+rp\s+(\d+)\s+per\s+day/i);
+      if (!daily) continue;
+      const hours = sectionText.match(/\btakes?\s+(\d+)\s+hours?\b/i)
+        ?? sectionText.match(/\b(\d+)\s+hours?\s+per\s+(?:check|attempt)\b/i);
+      addPool({
+        id: `bonus:${page.id}`,
+        kind: "daily",
+        label: page.name || "Bonus",
+        where: pageEntries.get(page.id)?.parentName || page.name || "",
+        pageId: page.id,
+        pageName: page.name ?? "",
+        maxPerDay: Number(daily[1]),
+        rpPerCheck: null,
+        checks: dedupeChecks(parseChecks(sectionHtml, {researchOnly: true})),
+        hoursPerCheck: hours ? Number(hours[1]) : null,
+        risk: /(?:curse\s+effect|stupefied)/i.test(sectionText),
+        excludedTopicIds: findExcludedTopicIds(sectionText, aliasEntries),
+        locationLink: ""
+      }, page);
+    }
+  }
+
+  for (const page of pageById.values()) {
+    const content = String(page?.text?.content ?? "");
+    const pageText = journalTextFromHtml(content);
+    if (!/equivalent\s+to\s+\d+\s+research\s+points?\s+on\s+any\s+of\s+the\s+research\s+topics/i.test(pageText)) continue;
+    const template = createTemplate(content);
+    let detected = null;
+    for (const strong of template.content.querySelectorAll("strong")) {
+      const label = normalizeText(strong.textContent).replace(/[:：]\s*$/, "").trim();
+      if (!label) continue;
+      const block = strong.parentElement ?? strong;
+      const blockText = journalTextFromHtml(block.innerHTML ?? "");
+      const match = blockText.match(/equivalent\s+to\s+(\d+)\s+research\s+points?\s+on\s+any\s+of\s+the\s+research\s+topics/i);
+      if (match) {
+        detected = {label, rpPerCheck: Number(match[1])};
+        break;
+      }
+    }
+    if (!detected) continue;
+    const dcMatch = pageText.match(/\bDC\s+(\d+)\s+(?:skill\s+check|check)\b[^.]*\bsimple\b/i)
+      ?? pageText.match(/\bsimple\b[^.]{0,80}?\bDC\s+(\d+)\b/i);
+    addPool({
+      id: `bonus:${page.id}:${slugify(detected.label)}`,
+      kind: "trade",
+      label: detected.label,
+      where: page.name || "",
+      pageId: page.id,
+      pageName: page.name ?? "",
+      maxPerDay: null,
+      rpPerCheck: detected.rpPerCheck,
+      checks: dcMatch ? [{skill: "Skill check", dc: Number(dcMatch[1])}] : [],
+      hoursPerCheck: null,
+      risk: false,
+      excludedTopicIds: findExcludedTopicIds(pageText, aliasEntries),
+      locationLink: ""
+    }, page);
+  }
+
+  return pools;
+}
+
+/** Find journal notes triggered by reaching a topic RP threshold. */
+function discoverWorldHints(topics, pageById, pageEntries) {
+  const hintsByTopic = new Map(topics.map((topic) => [topic.id, []]));
+  const aliasEntries = buildTopicAliasEntries(topics);
+  const topicPageIds = new Set(topics.map((topic) => topic.pageId).filter(Boolean));
+  const triggerPattern = /\b(?:at\s+least|achieved|achieving|accumulated(?:\s+at\s+least)?|accumulate|accumulating)\s+(\d+)\s+(?:research\s+points?|rp)\b/gi;
+
+  for (const page of pageById.values()) {
+    if (topicPageIds.has(page.id)) continue;
+    const text = journalText(page);
+    if (!text) continue;
+    const seen = new Set();
+    for (const match of text.matchAll(triggerPattern)) {
+      const threshold = Number(match[1]);
+      if (!Number.isSafeInteger(threshold) || threshold <= 0) continue;
+      const remaining = text.slice(match.index + match[0].length, match.index + match[0].length + 140);
+      const after = ` ${remaining.toLowerCase()} `;
+      let best = null;
+      for (const entry of aliasEntries) {
+        const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(entry.alias)}(?=[^a-z0-9]|$)`, "i");
+        const found = pattern.exec(after);
+        if (!found) continue;
+        if (!best || found.index < best.index || (found.index === best.index && entry.alias.length > best.alias.length)) {
+          best = {index: found.index, ...entry};
+        }
+      }
+      if (!best || best.index > 95) continue;
+      const key = `${best.topicId}:${threshold}:${page.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const meta = pageEntries.get(page.id);
+      hintsByTopic.get(best.topicId)?.push({
+        threshold,
+        pageId: page.id,
+        pageName: page.name ?? "",
+        pageLink: pageAnchor(page, page.name ?? ""),
+        order: meta?.order ?? 0
+      });
+    }
+  }
+
+  for (const [topicId, hints] of hintsByTopic) {
+    hints.sort((a, b) => a.threshold - b.threshold || a.order - b.order);
+    hintsByTopic.set(topicId, hints.map(({order, ...hint}) => hint));
+  }
+  return hintsByTopic;
+}
+
 /**
  * Read installed Bastion journals and return normalized research topics and sources.
  * No Bastion data is stored in this module; it is all discovered at runtime.
@@ -254,8 +601,18 @@ export function discoverBastionResearch(overrides = {}) {
   if (!research) throw new Error("Bastion campaign research data is unavailable.");
 
   const pageById = new Map();
+  const pageEntries = new Map();
+  let entryOrder = 0;
   for (const entry of game.journal.contents) {
-    for (const page of entry.pages.contents) pageById.set(page.id, page);
+    let pageOrder = 0;
+    for (const page of entry.pages.contents) {
+      pageById.set(page.id, page);
+      pageEntries.set(page.id, {
+        parentName: entry.name ?? "",
+        order: chapterRank(entry.name) * 100000000 + entryOrder * 100000 + pageOrder++
+      });
+    }
+    entryOrder += 1;
   }
 
   const topics = [];
@@ -286,8 +643,8 @@ export function discoverBastionResearch(overrides = {}) {
           try {
             const document = globalThis.fromUuidSync?.(override.pageUuid);
             if (document?.documentName === "JournalEntryPage") locationPage = document;
-          } catch(err) {
-            console.warn(`${MODULE_ID} | Could not resolve override page`, override.pageUuid, err);
+          } catch(error) {
+            console.warn(`${MODULE_ID} | Could not resolve override page`, override.pageUuid, error);
           }
         }
 
@@ -350,5 +707,22 @@ export function discoverBastionResearch(overrides = {}) {
     });
   }
 
-  return {topics, pageById};
+  const nightmares = parseNightmareDetails(pageById, pageEntries);
+  if (nightmares.length) {
+    const nightmareLabels = new Set(
+      nightmares.map((nightmare) => normalizeKey(nightmare.pageName)).filter(Boolean)
+    );
+    for (const topic of topics) {
+      for (const source of topic.sources) {
+        if (nightmareLabels.has(normalizeKey(source.label))) source.nightmares = nightmares;
+      }
+    }
+  }
+
+  annotateSourceUsage(topics);
+  const bonusPools = discoverBonusPools(pageById, pageEntries, topics, overrides);
+  const hintsByTopic = discoverWorldHints(topics, pageById, pageEntries);
+  for (const topic of topics) topic.hints = hintsByTopic.get(topic.id) ?? [];
+
+  return {topics, pageById, bonusPools};
 }

@@ -13,6 +13,14 @@ function checkOptionalString(object, key, messageKey, maxLength = 500) {
   if (typeof object[key] !== "string" || object[key].length > maxLength) invalid(messageKey);
 }
 
+function checkOptionalPointValue(object, key) {
+  if (!(key in object)) return;
+  const value = object[key];
+  if (!Number.isInteger(value) || value < 0 || value > 9999) {
+    invalid("BOB_RESEARCH.Errors.OverridesBonusNumber");
+  }
+}
+
 /**
  * Validate and strip an overrides JSON object down to supported fields.
  * @param {unknown} value
@@ -58,5 +66,39 @@ export function sanitizeOverrides(value) {
     if (Object.keys(sources).length) topics[topicId] = {sources};
   }
 
-  return {version: 1, topics};
+  const inputBonusPools = value.bonusPools ?? {};
+  if (!isPlainObject(inputBonusPools)) invalid("BOB_RESEARCH.Errors.OverridesBonusPools");
+  const bonusPools = {};
+  for (const [poolId, poolValue] of Object.entries(inputBonusPools)) {
+    if (!poolId || poolId.length > 200) invalid("BOB_RESEARCH.Errors.OverridesBonusPools");
+    if (!isPlainObject(poolValue)) invalid("BOB_RESEARCH.Errors.OverridesBonusPool");
+
+    const clean = {};
+    checkOptionalString(poolValue, "label", "BOB_RESEARCH.Errors.OverridesLabel");
+    checkOptionalString(poolValue, "where", "BOB_RESEARCH.Errors.OverridesWhere");
+    checkOptionalString(poolValue, "pageUuid", "BOB_RESEARCH.Errors.OverridesPage", 1000);
+    checkOptionalString(poolValue, "hash", "BOB_RESEARCH.Errors.OverridesHash", 200);
+    checkOptionalPointValue(poolValue, "maxPerDay");
+    checkOptionalPointValue(poolValue, "rpPerCheck");
+    if ("label" in poolValue) clean.label = poolValue.label;
+    if ("where" in poolValue) clean.where = poolValue.where;
+    if ("pageUuid" in poolValue) clean.pageUuid = poolValue.pageUuid;
+    if ("hash" in poolValue) clean.hash = poolValue.hash;
+    if ("maxPerDay" in poolValue) clean.maxPerDay = poolValue.maxPerDay;
+    if ("rpPerCheck" in poolValue) clean.rpPerCheck = poolValue.rpPerCheck;
+
+    if ("excludeTopics" in poolValue) {
+      const exclusions = poolValue.excludeTopics;
+      if (!Array.isArray(exclusions) || exclusions.length > 200
+        || exclusions.some((item) => typeof item !== "string" || !item || item.length > 200)) {
+        invalid("BOB_RESEARCH.Errors.OverridesExclusions");
+      }
+      clean.excludeTopics = [...new Set(exclusions)];
+    }
+    if (Object.keys(clean).length) bonusPools[poolId] = clean;
+  }
+
+  const result = {version: 1, topics};
+  if (Object.keys(bonusPools).length) result.bonusPools = bonusPools;
+  return result;
 }

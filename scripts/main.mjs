@@ -11,11 +11,13 @@ import {ResearchOverridesApp} from "./settings-app.mjs";
 import {
   buildViewModel,
   clampInt,
+  eligibleBonusPools,
   legacyReviewSummary,
   migrateLegacyState,
   normalizeState,
   readOverrides,
   readRawState,
+  topicFinalThreshold,
   writeState
 } from "./state.mjs";
 
@@ -196,17 +198,21 @@ class ResearchManagerController {
   /** @param {Application} app @param {Event} event */
   #onChange(app, event) {
     const target = event.target;
-    if (!(target instanceof HTMLInputElement) || !target.matches("input[data-brm-source-input]")) return;
+    if (!(target instanceof HTMLInputElement)) return;
+    const isSource = target.matches("input[data-brm-source-input]");
+    const isBonus = target.matches("input[data-brm-bonus-input]");
+    if (!isSource && !isBonus) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    void this.#handleSourceChange(target);
+    void (isBonus ? this.#handleBonusChange(target) : this.#handleSourceChange(target));
   }
 
   /** @param {KeyboardEvent} event */
   #onKeydown(event) {
     if (event.key !== "Enter") return;
     const target = event.target;
-    if (!(target instanceof HTMLInputElement) || !target.matches("input[data-brm-source-input]")) return;
+    if (!(target instanceof HTMLInputElement)
+      || !(target.matches("input[data-brm-source-input]") || target.matches("input[data-brm-bonus-input]"))) return;
     event.preventDefault();
     event.stopPropagation();
     target.blur();
@@ -267,10 +273,51 @@ class ResearchManagerController {
       topicState.sources[sourceId] = value;
       input.value = String(value);
 
-      await writeState(state);
+      const nextState = normalizeState(discovery, state);
+      nextState.migrated = true;
+      await writeState(nextState);
       this.refreshOpenManager();
     } catch(error) {
       console.error(`${MODULE_ID} | Could not save research points`, error);
+      ui.notifications.error(game.i18n.localize("BOB_RESEARCH.Notifications.SaveFailed"));
+    }
+  }
+
+  /** @param {HTMLInputElement} input */
+  async #handleBonusChange(input) {
+    const topicId = input.closest("[data-brm-topic]")?.dataset.brmTopic;
+    const poolId = input.dataset.brmBonus;
+    if (!topicId || !poolId) return;
+
+    try {
+      const discovery = discoverBastionResearch(readOverrides());
+      const topic = discovery.topics.find((entry) => entry.id === topicId);
+      if (!topic) return;
+      const state = normalizeState(discovery, readRawState());
+      state.migrated = true;
+      const topicState = state.topics[topicId];
+      if (!topicState?.discovered) {
+        input.value = "0";
+        return;
+      }
+
+      const eligiblePools = eligibleBonusPools(topic, discovery.bonusPools ?? []);
+      if (!eligiblePools.some((pool) => pool.id === poolId)) return;
+      const regularTotal = Object.values(topicState.sources).reduce((sum, value) => sum + value, 0);
+      const otherBonus = eligiblePools.reduce((sum, pool) => (
+        pool.id === poolId ? sum : sum + (topicState.bonus[pool.id] ?? 0)
+      ), 0);
+      const capacity = Math.max(0, topicFinalThreshold(topic) - regularTotal - topicState.legacy - otherBonus);
+      const value = clampInt(input.value, 0, capacity);
+      topicState.bonus[poolId] = value;
+
+      const nextState = normalizeState(discovery, state);
+      nextState.migrated = true;
+      input.value = String(nextState.topics[topicId]?.bonus?.[poolId] ?? 0);
+      await writeState(nextState);
+      this.refreshOpenManager();
+    } catch(error) {
+      console.error(`${MODULE_ID} | Could not save bonus research points`, error);
       ui.notifications.error(game.i18n.localize("BOB_RESEARCH.Notifications.SaveFailed"));
     }
   }
@@ -288,6 +335,8 @@ class ResearchManagerController {
     topicState.discovered = !topicState.discovered;
     if (!topicState.discovered) {
       for (const source of topic.sources) topicState.sources[source.id] = 0;
+      topicState.bonus = {};
+      for (const pool of eligibleBonusPools(topic, discovery.bonusPools ?? [])) topicState.bonus[pool.id] = 0;
       topicState.legacy = 0;
     }
     await writeState(state);

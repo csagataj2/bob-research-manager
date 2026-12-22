@@ -1,11 +1,13 @@
 {
   "BOB_RESEARCH": {
-    "Instructions": "Track the Research Points (RP) the PCs have earned for each topic. Source rows, journal links, and Maximum RP values are read from the installed Bastion of Blasphemies journals. Reached thresholds are highlighted beside each topic's total.",
+    "Instructions": "Track the Research Points (RP) the PCs have earned for each topic. Source rows, journal links, Maximum RP values, bonus pools, and research notes are read from the installed Bastion of Blasphemies journals. Reached thresholds are highlighted beside each topic's total.",
     "RP": "RP",
     "Source": "Research source",
     "Where": "Where",
     "CurrentRP": "Current RP",
     "Thresholds": "Thresholds",
+    "PossibleFromSources": "Possible from sources",
+    "AboveThreshold": "above final threshold",
     "Toolbar": {
       "Settings": "Research source overrides"
     },
@@ -13,7 +15,35 @@
       "Discovered": "Topic discovered",
       "Prediscovered": "Topic prediscovered",
       "Undiscovered": "Topic undiscovered",
-      "ToChat": "Send results to chat"
+      "ToChat": "Send results to chat",
+      "TotalTooltip": "Earned RP / highest reward threshold ({threshold} RP).",
+      "PossibleTooltip": "Total RP available from the listed topic sources.",
+      "SurplusTooltip": "{points} RP above the final reward threshold ({threshold} RP)."
+    },
+    "WorldHints": {
+      "Label": "World notes",
+      "Tooltip": "At {threshold} RP, see {page}."
+    },
+    "Tooltips": {
+      "SharedPool": "Separate RP pool for each of {topics} topics (this topic's pool: {points} RP).",
+      "Checks": "Checks: {checks}.",
+      "CannotResearch": "Cannot research: {topics}.",
+      "NightmareEntries": "Chapter research checks — {entries}.",
+      "NightmareEntry": "{chapter}: {checks}",
+      "NightmareEntryResist": "{chapter}: {checks} (Resist Will DC {resist})"
+    },
+    "Bonus": {
+      "Title": "Bonus sources",
+      "Help": "Optional pools that can contribute RP to this topic. Shared capacity stops at the final threshold.",
+      "Recorded": "Recorded",
+      "Available": "Available",
+      "Limit": "up to {max}",
+      "AssignLabel": "{source} — bonus RP (up to {max})",
+      "Daily": "Maximum {points} RP per day; repeatable.",
+      "PerCheck": "{points} RP per successful check.",
+      "HourOne": "Each check takes 1 hour.",
+      "HoursMany": "Each check takes {hours} hours.",
+      "Risk": "Failure carries a curse risk."
     },
     "Legacy": {
       "Label": "Previously tracked (source unspecified)",
@@ -63,7 +93,7 @@
       "OverridesHint": "Per-world overrides for discovered research sources.",
       "Help": "Overrides are optional. Discovery reads the installed Bastion journals; entries here replace the discovered label, Where text, link destination, or Maximum RP for matching topic and source IDs.",
       "JSONLabel": "Overrides JSON",
-      "SchemaHelp": "Use { \"topics\": { \"<topicId>\": { \"sources\": { \"<sourcePageId>\": { \"label\": \"...\", \"where\": \"...\", \"maxPoints\": 3, \"pageUuid\": \"...\", \"hash\": \"research\" } } } } }. Source keys are the journal page IDs from each Research Checks link.",
+      "SchemaHelp": "Use { \"topics\": { \"<topicId>\": { \"sources\": { \"<sourcePageId>\": { \"label\": \"...\", \"where\": \"...\", \"maxPoints\": 3, \"pageUuid\": \"...\", \"hash\": \"research\" } } } }, \"bonusPools\": { \"<poolId>\": { \"label\": \"...\", \"where\": \"...\", \"maxPerDay\": 5, \"rpPerCheck\": 1, \"excludeTopics\": [\"<topicId>\"] } } }. Source keys are the journal page IDs from each Research Checks link.",
       "Save": "Save Overrides",
       "Reset": "Reset Overrides"
     },
@@ -82,6 +112,10 @@
       "OverridesTopic": "Each topic override must be an object with a \"sources\" object.",
       "OverridesSources": "The \"sources\" value must be an object keyed by source ID.",
       "OverridesSource": "Each source override must be a JSON object.",
+      "OverridesBonusPools": "The \"bonusPools\" value must be an object keyed by bonus pool ID.",
+      "OverridesBonusPool": "Each bonus pool override must be a JSON object.",
+      "OverridesBonusNumber": "A bonus pool number must be a whole number from 0 to 9999.",
+      "OverridesExclusions": "A bonus pool exclusion list must be an array of topic IDs.",
       "OverridesLabel": "A source label override must be text no longer than 500 characters.",
       "OverridesWhere": "A source Where override must be text no longer than 500 characters.",
       "OverridesPage": "A source page UUID override must be text no longer than 1000 characters.",

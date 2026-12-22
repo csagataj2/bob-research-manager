@@ -23,7 +23,11 @@
                 <div class="brm-topic-heading">
                     <h3 class="brm-topic-title">{{{topic.pageLink}}}</h3>
                     <div class="brm-topic-meta">
-                        <strong class="brm-total">{{topic.points}} / {{topic.maxPoints}} {{localize 'BOB_RESEARCH.RP'}}</strong>
+                        <strong class="brm-total" data-tooltip aria-label="{{topic.totalTooltip}}">{{topic.points}} / {{topic.maxPoints}} {{localize 'BOB_RESEARCH.RP'}}</strong>
+                        {{#if topic.aboveThreshold}}
+                        <span class="brm-surplus" data-tooltip aria-label="{{topic.surplusTooltip}}">+{{topic.aboveThreshold}} {{localize 'BOB_RESEARCH.AboveThreshold'}}</span>
+                        {{/if}}
+                        <span class="brm-source-possible" data-tooltip aria-label="{{topic.possibleTooltip}}">{{localize 'BOB_RESEARCH.PossibleFromSources'}}: {{topic.sourcePossible}} {{localize 'BOB_RESEARCH.RP'}}</span>
                         <span class="brm-threshold-label">{{localize 'BOB_RESEARCH.Thresholds'}}:</span>
                         <ol class="brm-thresholds" aria-label="{{localize 'BOB_RESEARCH.Thresholds'}}">
                             {{#each topic.markers as |marker|}}
@@ -41,6 +45,18 @@
                             {{#unless topic.hasResults}}disabled{{/unless}}></button>
                 </div>
             </header>
+
+            {{#if topic.hints.length}}
+            <div class="brm-world-hints">
+                <span class="brm-world-hints-label">{{localize 'BOB_RESEARCH.WorldHints.Label'}}:</span>
+                {{#each topic.hints as |hint|}}
+                <span class="brm-world-hint{{#if hint.reached}} reached{{/if}}" data-tooltip aria-label="{{hint.tooltip}}">
+                    <span class="brm-world-hint-threshold">{{hint.threshold}} {{localize 'BOB_RESEARCH.RP'}}:</span>
+                    {{{hint.pageLink}}}
+                </span>
+                {{/each}}
+            </div>
+            {{/if}}
 
             <table class="brm-sources" aria-label="{{topic.name}}">
                 <thead>
@@ -80,6 +96,52 @@
                     {{/each}}
                 </tbody>
             </table>
+
+            {{#if topic.bonus.available}}
+            <details class="brm-bonus-sources"{{#if topic.bonus.expanded}} open{{/if}}>
+                <summary class="brm-bonus-summary">
+                    <span class="brm-bonus-title">{{localize 'BOB_RESEARCH.Bonus.Title'}}</span>
+                    {{#if topic.bonus.total}}
+                    <span class="brm-bonus-recorded">{{localize 'BOB_RESEARCH.Bonus.Recorded'}}: {{topic.bonus.total}} {{localize 'BOB_RESEARCH.RP'}}</span>
+                    {{/if}}
+                    {{#if topic.bonus.remaining}}
+                    <span class="brm-bonus-remaining">{{localize 'BOB_RESEARCH.Bonus.Available'}}: {{topic.bonus.remaining}} {{localize 'BOB_RESEARCH.RP'}}</span>
+                    {{/if}}
+                </summary>
+                <div class="brm-bonus-body">
+                    <p class="brm-bonus-help">{{localize 'BOB_RESEARCH.Bonus.Help'}}</p>
+                    <table class="brm-sources brm-bonus-table" aria-label="{{localize 'BOB_RESEARCH.Bonus.Title'}}">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{localize 'BOB_RESEARCH.Source'}}</th>
+                                <th scope="col">{{localize 'BOB_RESEARCH.Where'}}</th>
+                                <th scope="col">{{localize 'BOB_RESEARCH.CurrentRP'}}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#each topic.bonus.pools as |bonus|}}
+                            <tr class="brm-bonus-row" data-brm-bonus-row="{{bonus.key}}"{{#if bonus.tooltip}} data-tooltip="{{bonus.tooltip}}"{{/if}}>
+                                <th scope="row">{{bonus.label}}</th>
+                                <td class="brm-where">
+                                    {{#if bonus.locationLink}}{{{bonus.locationLink}}}{{else}}{{#if bonus.where}}{{bonus.where}}{{else}}—{{/if}}{{/if}}
+                                </td>
+                                <td class="brm-points">
+                                    <label class="visually-hidden" for="{{bonus.inputId}}">{{bonus.assignAriaLabel}}</label>
+                                    <input type="number" class="brm-rp-input" id="{{bonus.inputId}}"
+                                           data-brm-bonus-input data-brm-bonus="{{bonus.key}}"
+                                           min="0" max="{{bonus.maxInput}}" step="1" value="{{bonus.value}}"
+                                           inputmode="numeric" autocomplete="off"
+                                           aria-label="{{bonus.assignAriaLabel}}"
+                                           {{#if bonus.disabled}}disabled{{/if}}>
+                                    <span class="brm-bonus-limit">{{bonus.limitLabel}}</span>
+                                </td>
+                            </tr>
+                            {{/each}}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            {{/if}}
         </section>
         {{/each}}
     </div>

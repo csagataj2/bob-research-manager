@@ -15,12 +15,98 @@ export function readOverrides() {
   return foundry.utils.deepClone(game.settings.get(MODULE_ID, SETTING_KEYS.overrides) ?? {version: 1, topics: {}});
 }
 
+/** Highest reward threshold for a topic, falling back to its source total. */
+export function topicFinalThreshold(topic) {
+  const thresholds = Array.isArray(topic?.thresholds)
+    ? topic.thresholds.map(Number).filter(Number.isInteger)
+    : [];
+  if (thresholds.length) return Math.max(...thresholds);
+  return Number.isFinite(Number(topic?.sourceMax)) ? Math.max(0, Number(topic.sourceMax)) : 0;
+}
+
+/** Bonus pools that apply to a topic (excluded topics are skipped). */
+export function eligibleBonusPools(topic, bonusPools = []) {
+  const topicId = topic?.id;
+  return (Array.isArray(bonusPools) ? bonusPools : [])
+    .filter((pool) => pool && !(pool.excludedTopicIds ?? []).includes(topicId));
+}
+
+/** @param {{skill?: string, dc?: number}[]} checks */
+function formatCheckList(checks) {
+  const seen = new Set();
+  const parts = [];
+  for (const check of checks ?? []) {
+    const dc = Number(check?.dc);
+    if (!Number.isFinite(dc)) continue;
+    const skill = String(check?.skill ?? "").trim();
+    const text = `DC ${dc}${skill ? ` ${skill}` : ""}`;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    parts.push(text);
+  }
+  return parts.join(", ");
+}
+
+/** Build a tooltip from extracted source-rule metadata without copying journal prose. */
+function sourceTooltip(source) {
+  const parts = [];
+  if (Number(source.sharedTopicCount) > 1) {
+    parts.push(game.i18n.format("BOB_RESEARCH.Tooltips.SharedPool", {
+      points: source.maxPoints,
+      topics: source.sharedTopicCount
+    }));
+  }
+  if (Array.isArray(source.nightmares) && source.nightmares.length) {
+    const entries = source.nightmares.map((nightmare) => {
+      const checks = formatCheckList(nightmare.checks);
+      const chapter = nightmare.chapter || nightmare.pageName || "";
+      if (Number.isFinite(Number(nightmare.resistDc))) {
+        return game.i18n.format("BOB_RESEARCH.Tooltips.NightmareEntryResist", {
+          chapter,
+          checks,
+          resist: nightmare.resistDc
+        });
+      }
+      return game.i18n.format("BOB_RESEARCH.Tooltips.NightmareEntry", {chapter, checks});
+    }).join("; ");
+    parts.push(game.i18n.format("BOB_RESEARCH.Tooltips.NightmareEntries", {entries}));
+  }
+  return parts.join(" ");
+}
+
+/** Build a tooltip for a bonus research pool from extracted facts. */
+function bonusTooltip(pool, topicsById) {
+  const parts = [];
+  if (Number.isInteger(pool.maxPerDay)) {
+    parts.push(game.i18n.format("BOB_RESEARCH.Bonus.Daily", {points: pool.maxPerDay}));
+  }
+  if (Number.isInteger(pool.rpPerCheck)) {
+    parts.push(game.i18n.format("BOB_RESEARCH.Bonus.PerCheck", {points: pool.rpPerCheck}));
+  }
+  const checks = formatCheckList(pool.checks);
+  if (checks) parts.push(game.i18n.format("BOB_RESEARCH.Tooltips.Checks", {checks}));
+  if (Number.isInteger(pool.hoursPerCheck) && pool.hoursPerCheck > 0) {
+    parts.push(pool.hoursPerCheck === 1
+      ? game.i18n.localize("BOB_RESEARCH.Bonus.HourOne")
+      : game.i18n.format("BOB_RESEARCH.Bonus.HoursMany", {hours: pool.hoursPerCheck}));
+  }
+  if (pool.risk) parts.push(game.i18n.localize("BOB_RESEARCH.Bonus.Risk"));
+  const excluded = (pool.excludedTopicIds ?? [])
+    .map((topicId) => topicsById.get(topicId)?.name ?? topicId)
+    .filter(Boolean);
+  if (excluded.length) {
+    parts.push(game.i18n.format("BOB_RESEARCH.Tooltips.CannotResearch", {topics: excluded.join(", ")}));
+  }
+  return parts.join(" ");
+}
+
 /**
  * Normalize progress against the currently discovered sources and caps.
  * @param {object} discovery
  * @param {object} [rawState]
  */
 export function normalizeState(discovery, rawState = readRawState()) {
+  const bonusPools = Array.isArray(discovery.bonusPools) ? discovery.bonusPools : [];
   const normalized = {
     version: 1,
     migrated: Boolean(rawState?.migrated),
@@ -43,7 +129,24 @@ export function normalizeState(discovery, rawState = readRawState()) {
     const rawLegacy = discovered ? clampInt(rawTopic.legacy ?? 0, 0, Number.MAX_SAFE_INTEGER) : 0;
     const legacyMax = Math.max(topic.sourceMax, rawLegacy);
     const legacy = clampInt(rawLegacy, 0, legacyMax);
-    normalized.topics[topic.id] = {discovered, sources, legacy};
+
+    const bonusState = rawTopic.bonus && typeof rawTopic.bonus === "object" ? rawTopic.bonus : {};
+    const bonus = {};
+    let remainingBonus = 0;
+    if (discovered) {
+      const regularTotal = Object.values(sources).reduce((sum, value) => sum + value, 0);
+      remainingBonus = Math.max(0, topicFinalThreshold(topic) - regularTotal - legacy);
+    }
+    for (const pool of eligibleBonusPools(topic, bonusPools)) {
+      const value = Math.min(
+        clampInt(bonusState[pool.id] ?? 0, 0, Number.MAX_SAFE_INTEGER),
+        remainingBonus
+      );
+      bonus[pool.id] = value;
+      remainingBonus -= value;
+    }
+
+    normalized.topics[topic.id] = {discovered, sources, bonus, legacy};
   }
 
   return normalized;
@@ -93,7 +196,9 @@ export async function migrateLegacyState(discovery) {
 
     const sources = {};
     for (const source of topic.sources) sources[source.id] = 0;
-    next.topics[topic.id] = {discovered, sources, legacy};
+    const bonus = {};
+    for (const pool of eligibleBonusPools(topic, discovery.bonusPools)) bonus[pool.id] = 0;
+    next.topics[topic.id] = {discovered, sources, bonus, legacy};
   }
 
   await writeState(next);
@@ -179,7 +284,9 @@ export function applyLegacyAllocations(discovery, rawState, topicId, allocations
   topicState.legacy -= assigned;
   state.migrated = true;
 
-  const total = Object.values(topicState.sources).reduce((sum, value) => sum + value, 0) + topicState.legacy;
+  const sourceTotal = Object.values(topicState.sources).reduce((sum, value) => sum + value, 0);
+  const bonusTotal = Object.values(topicState.bonus ?? {}).reduce((sum, value) => sum + value, 0);
+  const total = sourceTotal + bonusTotal + topicState.legacy;
   return {state, allocated: assigned, remaining: topicState.legacy, total};
 }
 
@@ -190,9 +297,14 @@ export function applyLegacyAllocations(discovery, rawState, topicId, allocations
  */
 export function buildViewModel(discovery, rawState) {
   const state = normalizeState(discovery, rawState);
+  const bonusPools = Array.isArray(discovery.bonusPools) ? discovery.bonusPools : [];
+  const topicsById = new Map(discovery.topics.map((topic) => [topic.id, topic]));
+
   const topics = discovery.topics.map((topic) => {
     const topicState = state.topics[topic.id];
     const discovered = topicState.discovered;
+    const finalThreshold = topicFinalThreshold(topic);
+    const sourcePossible = topic.sourceMax;
 
     const rows = topic.sources.map((source) => ({
       ...source,
@@ -201,8 +313,10 @@ export function buildViewModel(discovery, rawState) {
       value: topicState.sources[source.id] ?? 0,
       inputId: `brm-${topic.id}-${source.id}`,
       disabled: !discovered,
-      legacy: false
+      legacy: false,
+      tooltip: sourceTooltip(source)
     }));
+    const regularTotal = rows.reduce((sum, row) => sum + row.value, 0);
 
     let legacy = topicState.legacy;
     if (legacy > 0) {
@@ -221,13 +335,45 @@ export function buildViewModel(discovery, rawState) {
       });
     }
 
-    const total = discovered
-      ? rows.reduce((sum, row) => sum + row.value, 0)
+    const eligiblePools = eligibleBonusPools(topic, bonusPools);
+    const poolValues = topicState.bonus ?? {};
+    const allowedBonusTotal = discovered
+      ? Math.max(0, finalThreshold - (regularTotal + legacy))
       : 0;
-    const maxPoints = Math.max(topic.sourceMax, total);
+    const bonusTotal = eligiblePools.reduce((sum, pool) => sum + (poolValues[pool.id] ?? 0), 0);
+    const remainingBonus = Math.max(0, allowedBonusTotal - bonusTotal);
+    const bonusRows = eligiblePools.map((pool) => {
+      const value = poolValues[pool.id] ?? 0;
+      const maxInput = discovered ? value + remainingBonus : 0;
+      return {
+        ...pool,
+        key: pool.id,
+        inputId: `brm-bonus-${topic.id}-${String(pool.id).replace(/[^a-zA-Z0-9_-]/g, "-")}`,
+        value,
+        maxInput,
+        limitLabel: game.i18n.format("BOB_RESEARCH.Bonus.Limit", {max: maxInput}),
+        assignAriaLabel: game.i18n.format("BOB_RESEARCH.Bonus.AssignLabel", {
+          source: pool.label,
+          max: maxInput
+        }),
+        disabled: !discovered || (maxInput <= 0 && value === 0),
+        tooltip: bonusTooltip(pool, topicsById)
+      };
+    });
+
+    const total = discovered ? regularTotal + bonusTotal + legacy : 0;
+    const aboveThreshold = Math.max(0, total - finalThreshold);
     const markers = topic.thresholds.map((value) => ({
       value,
       reached: discovered && value <= total
+    }));
+    const hints = (topic.hints ?? []).map((hint) => ({
+      ...hint,
+      reached: discovered && hint.threshold <= total,
+      tooltip: game.i18n.format("BOB_RESEARCH.WorldHints.Tooltip", {
+        threshold: hint.threshold,
+        page: hint.pageName
+      })
     }));
     const hasResults = discovered && topic.thresholds.some((value) => value <= total);
 
@@ -240,9 +386,29 @@ export function buildViewModel(discovery, rawState) {
       discovered,
       sources: rows,
       points: total,
-      maxPoints,
+      maxPoints: finalThreshold,
+      finalThreshold,
+      sourcePossible,
+      aboveThreshold,
       markers,
+      hints,
       hasResults,
+      totalTooltip: game.i18n.format("BOB_RESEARCH.Topic.TotalTooltip", {threshold: finalThreshold}),
+      possibleTooltip: game.i18n.localize("BOB_RESEARCH.Topic.PossibleTooltip"),
+      surplusTooltip: aboveThreshold
+        ? game.i18n.format("BOB_RESEARCH.Topic.SurplusTooltip", {
+          points: aboveThreshold,
+          threshold: finalThreshold
+        })
+        : "",
+      bonus: {
+        available: eligiblePools.length > 0,
+        pools: bonusRows,
+        total: bonusTotal,
+        remaining: remainingBonus,
+        expanded: eligiblePools.length > 0
+          && (bonusTotal > 0 || sourcePossible < finalThreshold)
+      },
       statusLabel: game.i18n.localize(
         topic.prediscovered
           ? "BOB_RESEARCH.Topic.Prediscovered"
