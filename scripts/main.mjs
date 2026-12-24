@@ -24,7 +24,7 @@ import {
 const {TextEditor} = foundry.applications.ux;
 
 class ResearchManagerController {
-  /** @type {WeakMap<Application, {abort: AbortController|null, baseHeight: number|null, renderToken: number}>} */
+  /** @type {WeakMap<Application, {abort: AbortController|null, baseHeight: number|null, renderToken: number, syncTimer: number|null}>} */
   #apps = new WeakMap();
 
   #warned = false;
@@ -40,8 +40,12 @@ class ResearchManagerController {
 
     let entry = this.#apps.get(app);
     if (!entry) {
-      entry = {abort: null, baseHeight: null, renderToken: 0};
+      entry = {abort: null, baseHeight: null, renderToken: 0, syncTimer: null};
       this.#apps.set(app, entry);
+    }
+    if (entry.syncTimer !== null) {
+      window.clearTimeout(entry.syncTimer);
+      entry.syncTimer = null;
     }
 
     entry.abort?.abort();
@@ -90,7 +94,98 @@ class ResearchManagerController {
     return null;
   }
 
-  /** Double the original Campaign Manager height only while Research is active. */
+  /** @param {Application} app */
+  #isPrimaryDetached(app) {
+    return Boolean(app?.window?.windowId && app.window.windowId === app.id);
+  }
+
+  /** @param {Application} app @param {number} delay */
+  #scheduleHeightSync(app, delay) {
+    const entry = this.#apps.get(app);
+    if (!entry) return;
+    if (entry.syncTimer !== null) window.clearTimeout(entry.syncTimer);
+    entry.syncTimer = window.setTimeout(() => {
+      entry.syncTimer = null;
+      this.syncHeight(app);
+    }, delay);
+  }
+
+  /**
+   * Size a primary application in a detached window. Updates the application position,
+   * inline screen constraints, and the popup's outer window size together.
+   * @param {Application} app
+   * @param {number} targetHeight
+   */
+  #fitDetachedWindow(app, targetHeight) {
+    if (!this.#isPrimaryDetached(app)) return;
+    const element = app.element;
+    const win = element?.ownerDocument?.defaultView;
+    if (!win || win === window) return;
+
+    const scale = Math.max(0.1, Number(app.position.scale) || 1);
+    const browserWidth = Math.max(0, (win.outerWidth ?? win.innerWidth) - win.innerWidth);
+    const browserHeight = Math.max(0, (win.outerHeight ?? win.innerHeight) - win.innerHeight);
+    const screenWidth = Number(win.screen?.availWidth ?? win.screen?.width ?? win.innerWidth);
+    const screenHeight = Number(win.screen?.availHeight ?? win.screen?.height ?? win.innerHeight);
+    const maxInnerWidth = Math.max(1, screenWidth - browserWidth);
+    const maxInnerHeight = Math.max(1, screenHeight - browserHeight);
+
+    const rect = element.getBoundingClientRect();
+    const configuredWidth = Number(app.options?.position?.width);
+    const positionWidth = Number(app.position.width);
+    const currentWidth = Number.isFinite(configuredWidth) && configuredWidth > 0
+      ? configuredWidth
+      : (Number.isFinite(positionWidth) && positionWidth > 0 ? positionWidth : rect.width / scale);
+    const computedStyle = getComputedStyle(element);
+    const minHeight = Number.parseFloat(computedStyle.minHeight) || 0;
+    const desiredWidth = Math.max(1, Math.min(currentWidth, maxInnerWidth / scale));
+    const desiredHeight = Math.max(minHeight, Math.min(targetHeight, maxInnerHeight / scale));
+    const outerWidth = Math.max(1, Math.round(desiredWidth * scale + browserWidth));
+    const outerHeight = Math.max(1, Math.round(desiredHeight * scale + browserHeight));
+    const expectedMaxWidth = `min(${maxInnerWidth / scale}px, 100vw)`;
+    const expectedMaxHeight = `min(${maxInnerHeight / scale}px, 100vh)`;
+
+    const needsResize = Math.abs(win.innerWidth - desiredWidth * scale) > 1
+      || Math.abs(win.innerHeight - desiredHeight * scale) > 1;
+    const positionHeight = Number(app.position.height);
+    const needsPosition = Math.abs(rect.height - desiredHeight * scale) > 1
+      || Math.abs(rect.width - desiredWidth * scale) > 1
+      || Math.abs(Number(app.position.width) - desiredWidth) > 1
+      || !Number.isFinite(positionHeight) || Math.abs(positionHeight - desiredHeight) > 1
+      || Math.abs(Number(app.position.left) || 0) > 1
+      || Math.abs(Number(app.position.top) || 0) > 1
+      || element.style.maxWidth !== expectedMaxWidth
+      || element.style.maxHeight !== expectedMaxHeight;
+
+    const apply = () => {
+      if (!element.isConnected || element.ownerDocument?.defaultView !== win
+        || !this.#isPrimaryDetached(app)) return;
+      Object.assign(element.style, {maxWidth: "", maxHeight: ""});
+      app.setPosition({width: desiredWidth, height: desiredHeight, left: 0, top: 0});
+      Object.assign(element.style, {maxWidth: expectedMaxWidth, maxHeight: expectedMaxHeight});
+    };
+
+    if (!needsResize && !needsPosition) return;
+    if (needsResize) {
+      const onResize = () => apply();
+      win.addEventListener("resize", onResize);
+      window.setTimeout(() => {
+        if (!win.closed) win.removeEventListener("resize", onResize);
+      }, 1500);
+    }
+    Object.assign(element.style, {maxWidth: "", maxHeight: ""});
+    if (needsResize) win.resizeTo(outerWidth, outerHeight);
+    apply();
+    if (needsResize) {
+      window.setTimeout(apply, 100);
+      window.setTimeout(apply, 400);
+    }
+  }
+
+  /**
+   * Double the original Campaign Manager height only while Research is active.
+   * @param {Application} app
+   */
   syncHeight(app) {
     if (app?.id !== BOB_MANAGER_ID || !app.element?.isConnected || app.minimized) return;
     const entry = this.#apps.get(app);
@@ -102,7 +197,17 @@ class ResearchManagerController {
     if (!entry.baseHeight) return;
 
     const activeTab = this.#getActiveTab(app);
-    const target = entry.baseHeight * (activeTab === "research" ? 2 : 1);
+    const isResearch = activeTab === "research";
+    const detached = this.#isPrimaryDetached(app);
+
+    if (detached) {
+      const current = app.element.getBoundingClientRect().height;
+      const target = isResearch ? entry.baseHeight * 2 : Math.max(entry.baseHeight, current);
+      this.#fitDetachedWindow(app, target);
+      return;
+    }
+
+    const target = entry.baseHeight * (isResearch ? 2 : 1);
     const current = app.element.getBoundingClientRect().height;
     if (Math.abs(current - target) > 1) app.setPosition({height: target});
   }
@@ -190,8 +295,15 @@ class ResearchManagerController {
       return;
     }
 
-    if (target.closest("a[data-tab]")) {
-      window.setTimeout(() => this.syncHeight(app), 0);
+    const tabLink = target.closest("a[data-tab]");
+    if (tabLink) {
+      if (this.#isPrimaryDetached(app)) {
+        // Wait for the Campaign Manager and other tab panels to apply their own sizing first.
+        this.#scheduleHeightSync(app, 60);
+      } else {
+        window.setTimeout(() => this.syncHeight(app), 0);
+        if (tabLink.dataset.tab === "research") this.#scheduleHeightSync(app, 60);
+      }
     }
   }
 
@@ -477,6 +589,21 @@ function registerHooks() {
   });
 
   Hooks.on("bobResearchManager.stateChanged", () => controller.refreshOpenManager());
+
+  Hooks.on("openDetachedWindow", (windowId) => {
+    if (windowId !== BOB_MANAGER_ID) return;
+    const app = foundry.applications.instances.get(BOB_MANAGER_ID);
+    if (!app?.rendered) return;
+    window.setTimeout(() => controller.syncHeight(app), 150);
+    window.setTimeout(() => controller.syncHeight(app), 400);
+  });
+
+  Hooks.on("closeDetachedWindow", (windowId) => {
+    if (windowId !== BOB_MANAGER_ID) return;
+    const app = foundry.applications.instances.get(BOB_MANAGER_ID);
+    if (!app?.rendered) return;
+    window.setTimeout(() => controller.syncHeight(app), 50);
+  });
 
   const onApplicationRender = (app) => {
     if (app?.id === BOB_MANAGER_ID) void controller.attach(app);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 - 2026-12-24
+
+- Kept the Research panel at the correct height when the Campaign Manager is detached into its own window.
+- Resized detached windows with the active tab, kept them within the screen's available space, and restored the correct size after re-attaching.
+- Kept Research sizing stable alongside other Campaign Manager companion panels.
+
 ## 1.2.0 - 2026-12-22
 
 - Added runtime discovery of general bonus research pools from the installed Bastion journals, including per-day and per-trade limits and excluded topics.

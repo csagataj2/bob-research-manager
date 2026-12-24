@@ -12,7 +12,7 @@ It replaces the **Research** tab inside the existing Campaign Manager with a sou
 - Discovers general bonus research pools from the journals, tracks optional bonus RP in a collapsible section, and limits shared bonus capacity to the final threshold.
 - Shows source-rule tooltips, chapter nightmare research DCs, and threshold-based world notes as links to the installed journals.
 - Keeps the **Send Results to Chat** action and its expandable result entries.
-- Preserves the Campaign Manager's original height on the other three tabs and doubles it only while Research is open.
+- Preserves the Campaign Manager's original height on the other three tabs and doubles it only while Research is open, including when the Campaign Manager is detached into its own window.
 - Stores progress in its own world setting and imports existing Bastion research totals once on first run.
 - Guides the active GM through assigning previously tracked RP to their sources at world load, without changing topic totals or thresholds.
 

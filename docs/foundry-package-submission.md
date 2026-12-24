@@ -9,7 +9,7 @@ This checklist is for the repository owner when submitting the module to the Fou
 - **Author:** csagataj2
 - **Repository URL:** https://github.com/csagataj2/bob-research-manager
 - **Latest Manifest URL:** https://github.com/csagataj2/bob-research-manager/releases/latest/download/module.json
-- **Version:** `1.2.0` (tag `v1.2.0`)
+- **Version:** `1.2.1` (tag `v1.2.1`)
 - **License:** MIT (original module code only)
 - **Foundry compatibility:** minimum `14.368`, verified `14`, maximum `14`
 - **Required system:** `pf2e`, minimum `8.6.1`
@@ -31,7 +31,7 @@ Suggested short description:
 1. Create a Foundry account or sign in, then open the package submission form:
    https://foundryvtt.com/packages/submit
 2. Submit the package using the preliminary values above and a link to the GitHub release manifest:
-   https://github.com/csagataj2/bob-research-manager/releases/download/v1.2.0/module.json
+   https://github.com/csagataj2/bob-research-manager/releases/download/v1.2.1/module.json
 3. After approval, open the package's page in Foundry's package management interface and copy its **Package Release Token**.
 4. Add that token as a GitHub repository secret named `FOUNDRY_RELEASE_TOKEN` (Settings → Secrets and variables → Actions).
 5. Future version tags (`v*`) will build `bob-research-manager.zip` and a release manifest, publish the GitHub release, and send the release to Foundry's Package Release API when the secret is present.
