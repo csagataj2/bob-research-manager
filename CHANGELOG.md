@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 - 2026-12-26
+
+- Stopped Research Manager's window-height sync from collapsing the Campaign Manager's **Special Items** tab when the Collectibles companion panel is active, including when reopening the Campaign Manager from the **Open Campaign Manager** macro.
+
 ## 1.2.1 - 2026-12-24
 
 - Kept the Research panel at the correct height when the Campaign Manager is detached into its own window.

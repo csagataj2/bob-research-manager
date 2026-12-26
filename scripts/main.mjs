@@ -197,6 +197,10 @@ class ResearchManagerController {
     if (!entry.baseHeight) return;
 
     const activeTab = this.#getActiveTab(app);
+    if (activeTab === "specialItems"
+      && app.element.querySelector(".panel[data-tab='specialItems'] .bob-collectibles")) {
+      return;
+    }
     const isResearch = activeTab === "research";
     const detached = this.#isPrimaryDetached(app);
 
