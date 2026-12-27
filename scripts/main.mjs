@@ -211,6 +211,11 @@ class ResearchManagerController {
       return;
     }
 
+    if (!isResearch) {
+      if (app.position.height !== "auto") app.setPosition({height: "auto"});
+      return;
+    }
+
     const target = entry.baseHeight * (isResearch ? 2 : 1);
     const current = app.element.getBoundingClientRect().height;
     if (Math.abs(current - target) > 1) app.setPosition({height: target});
